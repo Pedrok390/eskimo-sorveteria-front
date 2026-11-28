@@ -190,6 +190,17 @@ class Api{
         )
         .then((res) => this._checkResponse(res));
     }
+    getDeliveryQuote(token, data) {
+        return fetch(`${this._baseUrl}/delivery/quote`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify(data)
+        })
+        .then((res) => this._checkResponse(res));
+    }
 }
 const api = new Api({
     baseUrl:

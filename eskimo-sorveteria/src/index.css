@@ -6,8 +6,10 @@
 @import url(./blocks/hero.css);
 @import url(./blocks/products.css);
 @import url(./blocks/sidebar.css);
+@import url(./blocks/cart.css);
 @import url(./blocks/footer.css);
 @import url(./blocks/catalog.css);
 @import url(./blocks/popup.css);
 @import url(./blocks/login.css);
 @import url(./blocks/account.css);
+@import url(./blocks/checkout.css);

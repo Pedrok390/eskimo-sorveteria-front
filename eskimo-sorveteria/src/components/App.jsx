@@ -1,471 +1,769 @@
-import { useState, useEffect, useCallback } from 'react'
-import Header from './Header/Header'
-import {Route, Routes, useLocation} from 'react-router-dom'
-import Main from './Main/Main'
-import CurrentCartContext from '../contexts/CurrentCartContext'
-import { Navigate } from "react-router-dom"
+
+import { useState, useEffect, useCallback } from "react"
+import { Route, Routes, useLocation, Navigate } from "react-router-dom"
+
+import Header from "./Header/Header"
+import Main from "./Main/Main"
+import About from "./About/About"
+import Footer from "./Footer/Footer"
+import Catalog from "./Catalog/Catalog"
+import Login from "./Login/Login"
+import Checkout from "./Checkout/Checkout"
+
 import Account from "./Account/components/Account"
 import AccountRoute from "./Account/components/AccountRoute"
 import AccountData from "./Account/components/AccountData"
 import AccountAddresses from "./Account/components/AccountAddresses"
 import AccountOrders from "./Account/components/AccountOrders"
-import About from './About/About'
-import Footer from './Footer/Footer'
-import Catalog from './Catalog/Catalog'
-import Login from './Login/Login'
-import api from '../utils/api'
 
-const cartStorageKey = `cart-v2:${storeId}`
+import CurrentCartContext from "../contexts/CurrentCartContext"
+import api from "../utils/api"
+
 const storeId = import.meta.env.VITE_STORE_ID
+const cartStorageKey = `cart-v2:${storeId}`
 
 function App() {
-  const [selectedCategories, setSelectedCategories] = useState("Todos")
-  const [sideBar, setSideBar] = useState(null)
-  const [popup, setPopup] = useState(null)
-  const [products, setProducts] = useState([])
-  const [productsLoading, setProductsLoading] = useState(true)
-  const [productsError, setProductsError] = useState("")
+    // =====================================
+    // CATÁLOGO
+    // =====================================
 
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [currentClient, setCurrentClient] = useState(null);
-  const [isCheckingAuth, setIsCheckingAuth] = useState(
-    () => Boolean(localStorage.getItem("customerToken"))
-  );
+    const [selectedCategories, setSelectedCategories] = useState("Todos")
+    const [products, setProducts] = useState([])
+    const [productsLoading, setProductsLoading] = useState(true)
+    const [productsError, setProductsError] = useState("")
 
-  const [productQuantity, setProductQuantity] = useState(1)
-  const categories = ['Todos', ...[...new Set(products.map((product) => product.category))].sort((a,b) => a.localeCompare(b, 'pt-BR'))]
-  const [cart, setCart] = useState(() => {
-    const savedCart = localStorage.getItem('cart');
-    return savedCart ? JSON.parse(savedCart) : [];
-  })
+    const categories = [
+        "Todos",
+        ...[...new Set(
+            products.map((product) => product.category)
+        )].sort((a, b) => a.localeCompare(b, "pt-BR"))
+    ]
 
-  const location = useLocation()
+    // =====================================
+    // INTERFACE
+    // =====================================
 
-  const [orders, setOrders] = useState([])
-  const [ordersLoading, setOrdersLoading] = useState(false)
-  const [ordersError, setOrdersError] = useState("")
+    const [sideBar, setSideBar] = useState(null)
+    const [popup, setPopup] = useState(null)
+    const [productQuantity, setProductQuantity] = useState(1)
 
-  useEffect(() => {
-    let active = true
-    let timeout
+    const location = useLocation()
 
-    function loadProducts() {
-        api.getStoreCatalog(storeId)
-            .then((data) => {
-                if (!active) {
+    // =====================================
+    // AUTENTICAÇÃO
+    // =====================================
+
+    const [isLoggedIn, setIsLoggedIn] = useState(false)
+    const [currentClient, setCurrentClient] = useState(null)
+
+    const [isCheckingAuth, setIsCheckingAuth] = useState(
+        () => Boolean(localStorage.getItem("customerToken"))
+    )
+
+    // =====================================
+    // CARRINHO - LOCALSTORAGE
+    // =====================================
+
+    const [cart, setCart] = useState(() => {
+        try {
+            const saved = JSON.parse(
+                localStorage.getItem(cartStorageKey) || "[]"
+            )
+
+            if (!Array.isArray(saved)) {
+                return []
+            }
+
+            const items = new Map()
+
+            saved.forEach((item) => {
+                const productId = item?.productId
+                const quantity = item?.quantity
+
+                if (
+                    typeof productId !== "string" ||
+                    !/^[a-f0-9]{24}$/i.test(productId) ||
+                    !Number.isInteger(quantity) ||
+                    quantity <= 0
+                ) {
                     return
                 }
 
-                const products = data.map((product) => ({
-                    ...product,
+                items.set(
+                    productId,
+                    (items.get(productId) || 0) + quantity
+                )
+            })
 
-                    // Compatibilidade temporária
-                    // com o carrinho antigo
-                    id: product._id,
+            return Array.from(
+                items,
+                ([productId, quantity]) => ({
+                    productId,
+                    quantity
+                })
+            )
+        } catch {
+            return []
+        }
+    })
 
-                    sale: {
-                        quantity: 0,
-                        promotionalPrice: null
+    // =====================================
+    // CARRINHO - CÁLCULO DO BACKEND
+    // =====================================
+
+    const [cartCalculation, setCartCalculation] = useState(null)
+    const [cartLoading, setCartLoading] = useState(false)
+    const [cartError, setCartError] = useState("")
+
+    // =====================================
+    // PEDIDOS
+    // =====================================
+
+    const [orders, setOrders] = useState([])
+    const [ordersLoading, setOrdersLoading] = useState(false)
+    const [ordersError, setOrdersError] = useState("")
+
+    // =====================================
+    // CARREGAR CATÁLOGO
+    // =====================================
+
+    useEffect(() => {
+        let active = true
+        let timeout
+
+        function loadProducts() {
+            api.getStoreCatalog(storeId)
+                .then((data) => {
+                    if (!active) return
+
+                    setProducts(data)
+                    setProductsError("")
+                })
+                .catch((err) => {
+                    if (active) {
+                        setProductsError(err.message)
                     }
-                }))
+                })
+                .finally(() => {
+                    if (active) {
+                        setProductsLoading(false)
 
-                setProducts(products)
-                setProductsError("")
+                        timeout = setTimeout(
+                            loadProducts,
+                            60000
+                        )
+                    }
+                })
+        }
+
+        if (!storeId) {
+            setProductsError("Loja não configurada")
+            setProductsLoading(false)
+            return
+        }
+
+        loadProducts()
+
+        return () => {
+            active = false
+            clearTimeout(timeout)
+        }
+    }, [])
+
+    // =====================================
+    // SALVAR CARRINHO NO LOCALSTORAGE
+    // =====================================
+
+    useEffect(() => {
+        localStorage.setItem(
+            cartStorageKey,
+            JSON.stringify(cart)
+        )
+    }, [cart])
+
+    // =====================================
+    // CALCULAR CARRINHO NO BACKEND
+    // =====================================
+
+    useEffect(() => {
+        if (cart.length === 0) {
+            setCartCalculation(null)
+            setCartLoading(false)
+            setCartError("")
+            return
+        }
+
+        if (!storeId) {
+            setCartCalculation(null)
+            setCartLoading(false)
+            setCartError("Loja não configurada")
+            return
+        }
+
+        let active = true
+
+        setCartLoading(true)
+        setCartError("")
+        setCartCalculation(null)
+
+        api.calculateCart(storeId, cart)
+            .then((result) => {
+                if (active) {
+                    setCartCalculation(result)
+                }
             })
             .catch((err) => {
                 if (active) {
-                    setProductsError(err.message)
+                    setCartError(err.message)
                 }
             })
             .finally(() => {
                 if (active) {
-                    setProductsLoading(false)
+                    setCartLoading(false)
+                }
+            })
 
-                    timeout = setTimeout(
-                        loadProducts,
-                        60000
+        return () => {
+            active = false
+        }
+    }, [cart])
+
+    // =====================================
+    // VERIFICAR SESSÃO DO CLIENTE
+    // =====================================
+
+    useEffect(() => {
+        const token = localStorage.getItem("customerToken")
+
+        if (!token) {
+            setIsCheckingAuth(false)
+            return
+        }
+
+        let cancelled = false
+
+        api.getCurrentClient(token)
+            .then((client) => {
+                if (
+                    cancelled ||
+                    localStorage.getItem("customerToken") !== token
+                ) {
+                    return
+                }
+
+                setCurrentClient(client)
+                setIsLoggedIn(true)
+            })
+            .catch((error) => {
+                if (
+                    cancelled ||
+                    localStorage.getItem("customerToken") !== token
+                ) {
+                    return
+                }
+
+                if (
+                    error.status === 401 ||
+                    error.status === 403
+                ) {
+                    localStorage.removeItem("customerToken")
+                } else {
+                    console.error(
+                        "Não foi possível validar a sessão:",
+                        error
                     )
                 }
+
+                setCurrentClient(null)
+                setIsLoggedIn(false)
+            })
+            .finally(() => {
+                if (!cancelled) {
+                    setIsCheckingAuth(false)
+                }
+            })
+
+        return () => {
+            cancelled = true
+        }
+    }, [])
+
+    // =====================================
+    // CARREGAR PEDIDOS DO CLIENTE
+    // =====================================
+
+    useEffect(() => {
+        if (
+            !isLoggedIn ||
+            location.pathname !== "/minha-conta/pedidos"
+        ) {
+            return
+        }
+
+        const token = localStorage.getItem("customerToken")
+
+        if (!token) return
+
+        let cancelled = false
+
+        setOrdersLoading(true)
+        setOrdersError("")
+
+        api.getMyOrders(token)
+            .then((data) => {
+                if (!cancelled) {
+                    setOrders(data)
+                }
+            })
+            .catch((err) => {
+                if (!cancelled) {
+                    setOrdersError(err.message)
+                }
+            })
+            .finally(() => {
+                if (!cancelled) {
+                    setOrdersLoading(false)
+                }
+            })
+
+        return () => {
+            cancelled = true
+        }
+    }, [isLoggedIn, location.pathname])
+
+    // =====================================
+    // SIDEBAR E POPUP
+    // =====================================
+
+    function handleCloseSideBar() {
+        setSideBar(null)
+    }
+
+    function handleOpenSideBar(sidebar) {
+        setSideBar(sidebar)
+    }
+
+    function handleOpenPopup(popup) {
+        setProductQuantity(1)
+        setPopup(popup)
+    }
+
+    function handleClosePopup() {
+        setPopup(null)
+        setProductQuantity(1)
+    }
+
+    // =====================================
+    // CARRINHO - ADICIONAR PRODUTO
+    // =====================================
+
+    function addToCart(product, quantity) {
+        const productId = product?._id
+        const stock = Number(product?.stock)
+
+        if (
+            !productId ||
+            !Number.isInteger(quantity) ||
+            quantity <= 0 ||
+            !Number.isFinite(stock) ||
+            stock <= 0
+        ) {
+            return
+        }
+
+        setCart((currentCart) => {
+            const existingItem = currentCart.find(
+                (item) => item.productId === productId
+            )
+
+            const existingQuantity = existingItem?.quantity || 0
+
+            if (existingQuantity + quantity > stock) {
+                return currentCart
+            }
+
+            if (existingItem) {
+                return currentCart.map((item) =>
+                    item.productId === productId
+                        ? {
+                            ...item,
+                            quantity: item.quantity + quantity
+                        }
+                        : item
+                )
+            }
+
+            return [
+                ...currentCart,
+                {
+                    productId,
+                    quantity
+                }
+            ]
+        })
+
+        setProductQuantity(1)
+        setPopup(null)
+    }
+
+    // =====================================
+    // CARRINHO - REMOVER PRODUTO
+    // =====================================
+
+    function removeFromCart(productId) {
+        setCart((currentCart) =>
+            currentCart.filter(
+                (item) => item.productId !== productId
+            )
+        )
+    }
+
+    // =====================================
+    // CARRINHO - AUMENTAR QUANTIDADE
+    // =====================================
+
+    function increaseQuantity(productId) {
+        const product = products.find(
+            (item) => item._id === productId
+        )
+
+        if (!product) return
+
+        const stock = Number(product.stock)
+
+        setCart((currentCart) =>
+            currentCart.map((item) => {
+                if (item.productId !== productId) {
+                    return item
+                }
+
+                if (
+                    !Number.isFinite(stock) ||
+                    item.quantity >= stock
+                ) {
+                    return item
+                }
+
+                return {
+                    ...item,
+                    quantity: item.quantity + 1
+                }
+            })
+        )
+    }
+
+    // =====================================
+    // CARRINHO - DIMINUIR QUANTIDADE
+    // =====================================
+
+    function decreaseQuantity(productId) {
+        setCart((currentCart) =>
+            currentCart
+                .map((item) =>
+                    item.productId === productId
+                        ? {
+                            ...item,
+                            quantity: item.quantity - 1
+                        }
+                        : item
+                )
+                .filter((item) => item.quantity > 0)
+        )
+    }
+
+    // =====================================
+    // LOGIN E CADASTRO
+    // =====================================
+
+    function handleCustomerSession(response) {
+        if (!response?.token) {
+            throw new Error("Token não recebido do servidor")
+        }
+
+        const token = response.token
+
+        return api.getCurrentClient(token)
+            .then((client) => {
+                localStorage.setItem("customerToken", token)
+
+                setCurrentClient(client)
+                setIsLoggedIn(true)
+
+                return client
             })
     }
 
-    if (!storeId) {
-        setProductsError("Loja não configurada")
-        setProductsLoading(false)
-        return
+    function handleCheckEmail(email) {
+        return api.checkEmail(email)
     }
 
-    loadProducts()
-
-    return () => {
-        active = false
-        clearTimeout(timeout)
-    }
-  }, [])
-  useEffect(() => {
-      localStorage.setItem("cart", JSON.stringify(cart));
-  }, [cart]);
-  useEffect(() => {
-    const token = localStorage.getItem("customerToken");
-
-    if (!token) {
-      setIsCheckingAuth(false);
-      return;
+    function handleRegister(data) {
+        return api.signup(data)
     }
 
-    let cancelled = false;
+    function handleVerifyCode(email, code) {
+        return api.verifyEmailCode(email, code)
+            .then(handleCustomerSession)
+    }
 
-    api.getCurrentClient(token)
-      .then((client) => {
-        if (
-          cancelled ||
-          localStorage.getItem("customerToken") !== token
-        ) {
-          return;
+    function handleLoginPassword(email, password) {
+        return api.loginWithPassword(email, password)
+            .then(handleCustomerSession)
+    }
+
+    function handleSendEmail(email) {
+        return api.sendEmailCode(email)
+    }
+
+    function handleLogout() {
+        localStorage.removeItem("customerToken")
+
+        setCurrentClient(null)
+        setIsLoggedIn(false)
+        setIsCheckingAuth(false)
+
+        setOrders([])
+        setOrdersError("")
+        setOrdersLoading(false)
+    }
+
+    // =====================================
+    // ATUALIZAÇÕES DO CLIENTE
+    // =====================================
+
+    function handleClientMutation(request) {
+        const token = localStorage.getItem("customerToken")
+
+        if (!token) {
+            return Promise.reject(
+                new Error("Faça login novamente")
+            )
         }
 
-        setCurrentClient(client);
-        setIsLoggedIn(true);
-      })
-      .catch((error) => {
-        if (
-          cancelled ||
-          localStorage.getItem("customerToken") !== token
-        ) {
-          return;
-        }
+        return request(token)
+            .then((updatedClient) => {
+                if (
+                    localStorage.getItem("customerToken") !== token
+                ) {
+                    throw new Error("A sessão foi alterada")
+                }
 
-        if (error.status === 401 || error.status === 403) {
-          localStorage.removeItem("customerToken");
-        } else {
-          console.error(
-            "Não foi possível validar a sessão:",
-            error
-          );
-        }
+                setCurrentClient(updatedClient)
 
-        setCurrentClient(null);
-        setIsLoggedIn(false);
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setIsCheckingAuth(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  const handleCloseSideBar = () => {
-    setSideBar(null)
-  }
-  const handleOpenSideBar = (sidebar) => {
-    setSideBar(sidebar)
-  }
-  const handleOpenPopup = (popup) => {
-    setPopup(popup)
-  }
-  const handleClosePopup = () => {
-    setPopup(null)
-    setProductQuantity(1);
-  }
-  function applyDiscount(cart) {
-    return cart.map((cartItem) => {
-      if(cartItem.quantity >= cartItem.sale.quantity && cartItem.sale.quantity !== 0){
-        return { ...cartItem, currentPrice: cartItem.sale.promotionalPrice}
-      }
-      else{
-        return { ...cartItem, currentPrice: cartItem.price}
-      }
-    })
-  }
-  useEffect(() => {
-    if (
-      !isLoggedIn ||
-      location.pathname !== "/minha-conta/pedidos"
-    ) {
-      return
+                return updatedClient
+            })
     }
 
-    const token = localStorage.getItem("customerToken")
-
-    if (!token) {
-      return
+    function handleUpdateMyData(data) {
+        return handleClientMutation((token) =>
+            api.updateMyData(token, data)
+        )
     }
 
-    let cancelled = false
-
-    setOrdersLoading(true)
-    setOrdersError("")
-
-    api.getMyOrders(token)
-      .then((data) => {
-        if (!cancelled) {
-          setOrders(data)
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setOrdersError(err.message)
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setOrdersLoading(false)
-        }
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [isLoggedIn, location.pathname])
-
-  function handleCustomerSession(response) {
-    if (!response?.token) {
-      throw new Error("Token não recebido do servidor");
+    function handleAddMyAddress(data) {
+        return handleClientMutation((token) =>
+            api.addMyAddress(token, data)
+        )
     }
 
-    const token = response.token;
-
-    return api.getCurrentClient(token)
-      .then((client) => {
-        localStorage.setItem("customerToken", token);
-
-        setCurrentClient(client);
-        setIsLoggedIn(true);
-
-        return client;
-      });
-  }
-  function addToCart(product, quantity) {
-      const productId = product._id
-
-      if (
-          !productId ||
-          !Number.isInteger(quantity) ||
-          quantity <= 0
-      ) {
-          return
-      }
-
-      setCart((currentCart) => {
-          const existingItem = currentCart.find(
-              (item) => item.productId === productId
-          )
-
-          if (existingItem) {
-              return currentCart.map((item) =>
-                  item.productId === productId
-                      ? {
-                          ...item,
-                          quantity: item.quantity + quantity
-                      }
-                      : item
-              )
-          }
-
-          return [
-              ...currentCart,
-              { productId, quantity }
-          ]
-      })
-
-      setProductQuantity(1)
-      setPopup(null)
-  }
-
-  function removeFromCart(productId) {
-      setCart((currentCart) =>
-          currentCart.filter(
-              (item) => item.productId !== productId
-          )
-      )
-  }
-
-  function increaseQuantity(productId) {
-      setCart((currentCart) =>
-          currentCart.map((item) =>
-              item.productId === productId
-                  ? {
-                      ...item,
-                      quantity: item.quantity + 1
-                  }
-                  : item
-          )
-      )
-  }
-
-  function decreaseQuantity(productId) {
-      setCart((currentCart) =>
-          currentCart
-              .map((item) =>
-                  item.productId === productId
-                      ? {
-                          ...item,
-                          quantity: item.quantity - 1
-                      }
-                      : item
-              )
-              .filter((item) => item.quantity > 0)
-      )
-  }
-  function handleCheckEmail(email){
-    return api.checkEmail(email)
-  }
-  function handleVerifyEmailCode(email, code){
-    return api.verifyEmailCode(email, code)
-      .then((user) => {
-
-      })
-  }
-  function handleRegister(data){
-    return api.signup(data)
-  }
-  function handleVerifyCode(email, code) {
-    return api.verifyEmailCode(email, code)
-      .then(handleCustomerSession)
-  }
-
-  function handleLoginPassword(email, password) {
-    return api.loginWithPassword(email, password)
-      .then(handleCustomerSession)
-  }
-
-  function handleClientMutation(request) {
-    const token = localStorage.getItem("customerToken");
-
-    if (!token) {
-      return Promise.reject(
-        new Error("Faça login novamente")
-      );
+    function handleUpdateMyAddress(addressId, data) {
+        return handleClientMutation((token) =>
+            api.updateMyAddress(token, addressId, data)
+        )
     }
 
-    return request(token)
-      .then((updatedClient) => {
-        if (localStorage.getItem("customerToken") !== token) {
-          throw new Error("A sessão foi alterada");
+    function handleDeleteMyAddress(addressId) {
+        return handleClientMutation((token) =>
+            api.deleteMyAddress(token, addressId)
+        )
+    }
+
+    const handleSearchAddresses = useCallback((text) => {
+        const token = localStorage.getItem("customerToken")
+
+        if (!token) {
+            return Promise.reject(
+                new Error("Faça login para pesquisar endereços")
+            )
         }
 
-        setCurrentClient(updatedClient);
+        return api.searchAddresses(token, text)
+    }, [])
+    const handleQuoteDelivery = useCallback((addressId) => {
+        const token = localStorage.getItem("customerToken");
 
-        return updatedClient;
-      });
-  }
+        if (!token) {
+            return Promise.reject(
+                new Error("Faça login para calcular a entrega")
+            );
+        }
 
-  function handleUpdateMyData(data) {
-    return handleClientMutation((token) =>
-      api.updateMyData(token, data)
-    );
-  }
+        return api.getDeliveryQuote(token, {
+            storeId,
+            addressId,
+            items: cart
+        });
+    }, [cart]);
+    // =====================================
+    // RENDERIZAÇÃO
+    // =====================================
 
-  function handleAddMyAddress(data) {
-    return handleClientMutation((token) =>
-      api.addMyAddress(token, data)
-    );
-  }
+    return (
+        <CurrentCartContext.Provider
+            value={{
+                // Carrinho
+                cart,
+                cartCalculation,
+                cartLoading,
+                cartError,
+                addToCart,
+                removeFromCart,
+                increaseQuantity,
+                decreaseQuantity,
 
-  function handleUpdateMyAddress(addressId, data) {
-    return handleClientMutation((token) =>
-      api.updateMyAddress(token, addressId, data)
-    );
-  }
+                // Produtos
+                products,
+                productsLoading,
+                productsError,
+                productQuantity,
+                setProductQuantity,
+                storeId,
 
-  function handleDeleteMyAddress(addressId) {
-    return handleClientMutation((token) =>
-      api.deleteMyAddress(token, addressId)
-    );
-  }
-  const handleSearchAddresses = useCallback((text) => {
-    const token = localStorage.getItem("customerToken");
+                // Cliente
+                isLoggedIn,
+                currentClient,
+                isCheckingAuth
+            }}
+        >
+            <div className="page">
 
-    if (!token) {
-      return Promise.reject(
-        new Error("Faça login para pesquisar endereços")
-      );
-    }
-
-    return api.searchAddresses(token, text);
-  }, []);
-  function handleLogout() {
-    localStorage.removeItem("customerToken")
-
-    setCurrentClient(null)
-    setIsLoggedIn(false)
-    setIsCheckingAuth(false)
-
-    setOrders([])
-    setOrdersError("")
-    setOrdersLoading(false)
-  }
-  function handleSendEmail(email){
-    return api.sendEmailCode(email)
-  }
-  return (
-    <>
-      <CurrentCartContext.Provider value={{cart, addToCart, removeFromCart, increaseQuantity, decreaseQuantity, productQuantity, setProductQuantity, products, productsLoading, productsError, storeId, isLoggedIn, currentClient, isCheckingAuth}}>
-        <div className="page">
-          <Header onOpenSideBar={handleOpenSideBar} onCloseSideBar={handleCloseSideBar} sideBar={sideBar} onLogout={handleLogout} />
-          <Routes>
-            <Route path="/" element={
-              <Main />
-            } />
-            <Route path="/about" element={<About />} />
-            <Route path='/catalog' element={
-              <Catalog
-                popup={popup}
-                onOpenPopup={handleOpenPopup}
-                onClosePopup={handleClosePopup}
-                categories={categories} 
-                selectedCategories={selectedCategories} 
-                setSelectedCategories={setSelectedCategories}
-              />}
-            />
-            <Route path='/sign' element={
-              <Login 
-                handleCheckEmail={handleCheckEmail} 
-                handleRegister={handleRegister} 
-                handleSendEmail={handleSendEmail}
-                handleVerifyCode={handleVerifyCode}
-                handleLoginPassword={handleLoginPassword}
-                popup={popup}
-                onOpenPopup={handleOpenPopup}
-                onClosePopup={handleClosePopup}/>}
-            />
-            <Route path="/minha-conta" element={<AccountRoute />}>
-              <Route element={<Account onLogout={handleLogout}/>} >
-                <Route
-                  index
-                  element={<Navigate to="dados" replace />}
+                <Header
+                    onOpenSideBar={handleOpenSideBar}
+                    onCloseSideBar={handleCloseSideBar}
+                    sideBar={sideBar}
+                    onLogout={handleLogout}
                 />
 
-                <Route
-                  path="dados"
-                  element={<AccountData 
-                            client={currentClient}
-                            onSave={handleUpdateMyData}/>}
-                />
+                <Routes>
 
-                <Route
-                  path="enderecos"
-                  element={<AccountAddresses addresses={currentClient?.addresses || []} onSearch={handleSearchAddresses} onAdd={handleAddMyAddress} onUpdate={handleUpdateMyAddress} onDelete={handleDeleteMyAddress}/>}
-                />
+                    <Route
+                        path="/"
+                        element={<Main />}
+                    />
 
-                <Route
-                  path="pedidos"
-                  element={<AccountOrders
-                              orders={orders}
-                              loading={ordersLoading}
-                              error={ordersError} />}
-                />
-              </Route>
-            </Route>
-          </Routes>
-          <Footer />
-        </div>
-      </CurrentCartContext.Provider>
-    </>
-  )
+                    <Route
+                        path="/about"
+                        element={<About />}
+                    />
+
+                    <Route
+                        path="/catalog"
+                        element={
+                            <Catalog
+                                popup={popup}
+                                onOpenPopup={handleOpenPopup}
+                                onClosePopup={handleClosePopup}
+                                categories={categories}
+                                selectedCategories={selectedCategories}
+                                setSelectedCategories={setSelectedCategories}
+                            />
+                        }
+                    />
+
+                    <Route
+                        path="/sign"
+                        element={
+                            <Login
+                                handleCheckEmail={handleCheckEmail}
+                                handleRegister={handleRegister}
+                                handleSendEmail={handleSendEmail}
+                                handleVerifyCode={handleVerifyCode}
+                                handleLoginPassword={handleLoginPassword}
+                                popup={popup}
+                                onOpenPopup={handleOpenPopup}
+                                onClosePopup={handleClosePopup}
+                            />
+                        }
+                    />
+
+                    <Route
+                        path="/minha-conta"
+                        element={<AccountRoute />}
+                    >
+
+                        <Route
+                            element={
+                                <Account onLogout={handleLogout} />
+                            }
+                        >
+
+                            <Route
+                                index
+                                element={
+                                    <Navigate
+                                        to="dados"
+                                        replace
+                                    />
+                                }
+                            />
+
+                            <Route
+                                path="dados"
+                                element={
+                                    <AccountData
+                                        client={currentClient}
+                                        onSave={handleUpdateMyData}
+                                    />
+                                }
+                            />
+
+                            <Route
+                                path="enderecos"
+                                element={
+                                    <AccountAddresses
+                                        addresses={
+                                            currentClient?.addresses || []
+                                        }
+                                        onSearch={handleSearchAddresses}
+                                        onAdd={handleAddMyAddress}
+                                        onUpdate={handleUpdateMyAddress}
+                                        onDelete={handleDeleteMyAddress}
+                                    />
+                                }
+                            />
+
+                            <Route
+                                path="pedidos"
+                                element={
+                                    <AccountOrders
+                                        orders={orders}
+                                        loading={ordersLoading}
+                                        error={ordersError}
+                                    />
+                                }
+                            />
+
+                        </Route>
+
+                    </Route>
+                    <Route
+                        path="/checkout"
+                        element={
+                            <Checkout
+                                onSearchAddress={handleSearchAddresses}
+                                onAddAddress={handleAddMyAddress}
+                                onQuoteDelivery={handleQuoteDelivery}
+                            />
+                        }
+                    />
+
+                </Routes>
+
+                <Footer />
+
+            </div>
+        </CurrentCartContext.Provider>
+    )
 }
 
 export default App

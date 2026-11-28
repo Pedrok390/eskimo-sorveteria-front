@@ -1,9 +1,10 @@
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useLocation } from "react-router-dom"
 
 import LoginConfirm from "./components/LoginConfirm"
 import LoginCode from "./components/LoginCode"
 import Register from "./components/Register"
+import LoginPassword from "./components/LoginPassword"
 
 export default function Login(props) {
   const {
@@ -15,6 +16,12 @@ export default function Login(props) {
   } = props
 
   const navigate = useNavigate()
+  const location = useLocation()
+
+const returnTo =
+    location.state?.from === "/checkout"
+        ? "/checkout"
+        : "/"
 
   const [email, setEmail] = useState("")
   const [maskEmail, setMaskEmail] = useState("")
@@ -71,7 +78,7 @@ export default function Login(props) {
 
     return handleVerifyCode(email, code)
       .then(() => {
-        navigate("/", { replace: true })
+        navigate(returnTo, { replace: true })
       })
       .catch((err) => {
         setError(err.message)
@@ -100,7 +107,21 @@ export default function Login(props) {
         setLoading(false)
       })
   }
+  function handlePasswordSubmit(password) {
+    setError("")
+    setLoading(true)
 
+    return handleLoginPassword(email, password)
+        .then(() => {
+            navigate(returnTo, { replace: true })
+        })
+        .catch((err) => {
+            setError(err.message)
+        })
+        .finally(() => {
+            setLoading(false)
+        })
+  }
   return (
     <div className="login">
       {step === "check" && (
@@ -148,7 +169,7 @@ export default function Login(props) {
         {step === "password" && (
             <LoginPassword
                 email={email}
-                handleLoginPassword={handleLoginPassword}
+                handlePasswordLogin={handlePasswordSubmit}
                 loading={loading}
             />
         )}
