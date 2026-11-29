@@ -5,7 +5,13 @@ import { IoLocationOutline } from "react-icons/io5"
 
 import CurrentCartContext from "../../contexts/CurrentCartContext"
 import AccountAddressForm from "../Account/components/AccountAddressForm"
+import PaymentMethods from "./components/PaymentMethods"
+
 import eskimoLogo from "../../images/eskimo-logo.png"
+
+// =====================================
+// FORMATAR VALORES EM REAIS
+// =====================================
 
 const formatMoney = (value) =>
     Number(value).toLocaleString("pt-BR", {
@@ -17,8 +23,15 @@ export default function Checkout(props) {
     const {
         onSearchAddress,
         onAddAddress,
-        onQuoteDelivery
+        onQuoteDelivery,
+        enabledPaymentMethods,
+        paymentMethodsLoading,
+        paymentMethodsError
     } = props
+
+    // =====================================
+    // DADOS DO CONTEXTO
+    // =====================================
 
     const {
         cart,
@@ -31,6 +44,10 @@ export default function Checkout(props) {
         isCheckingAuth
     } = useContext(CurrentCartContext)
 
+    // =====================================
+    // ENDEREÇOS
+    // =====================================
+
     const [selectedAddressId, setSelectedAddressId] = useState("")
     const [showAddressForm, setShowAddressForm] = useState(false)
     const [savingAddress, setSavingAddress] = useState(false)
@@ -38,20 +55,73 @@ export default function Checkout(props) {
 
     const addresses = currentClient?.addresses || []
 
+    // =====================================
+    // FRETE
+    // =====================================
+
     const [deliveryQuote, setDeliveryQuote] = useState(null)
     const [deliveryLoading, setDeliveryLoading] = useState(false)
     const [deliveryError, setDeliveryError] = useState("")
     const [quoteRefreshKey, setQuoteRefreshKey] = useState(0)
-    // Selecionar automaticamente o primeiro endereço válido
+
+    const [paymentMethod, setPaymentMethod] = useState("")
+    // =====================================
+    // IDENTIFICAR O CARRINHO ATUAL
+    // =====================================
+
+    const cartSignature = cart
+        .map((item) => `${item.productId}:${item.quantity}`)
+        .sort()
+        .join("|")
+
+    // =====================================
+    // VALIDAR COTAÇÃO ATUAL
+    // =====================================
+
+    const activeQuote =
+        deliveryQuote?.addressId === selectedAddressId &&
+        deliveryQuote?.cartSignature === cartSignature &&
+        Date.parse(deliveryQuote.expiresAt) > Date.now() &&
+        !deliveryLoading &&
+        !cartLoading &&
+        !cartError
+            ? deliveryQuote
+            : null
+
+    // =====================================
+    // RESUMO DO PEDIDO
+    // =====================================
+
+    const orderSummary =
+        activeQuote?.cartCalculation || cartCalculation
+
+    const calculatedItems = orderSummary?.items || []
+
+    useEffect(() => {
+        setPaymentMethod((current) => {
+            if (enabledPaymentMethods.includes(current)) {
+                return current;
+            }
+
+            return enabledPaymentMethods.length === 1
+                ? enabledPaymentMethods[0]
+                : "";
+        });
+    }, [enabledPaymentMethods]);
+    // =====================================
+    // SELECIONAR ENDEREÇO AUTOMATICAMENTE
+    // =====================================
+
     useEffect(() => {
         const clientAddresses = currentClient?.addresses || []
 
         setSelectedAddressId((currentId) => {
-            const stillExists = clientAddresses.some(
-                (address) => String(address._id) === currentId
+            const addressExists = clientAddresses.some(
+                (address) =>
+                    String(address._id) === currentId
             )
 
-            if (stillExists) {
+            if (addressExists) {
                 return currentId
             }
 
@@ -60,6 +130,12 @@ export default function Checkout(props) {
                 : ""
         })
     }, [currentClient])
+
+    // =====================================
+    // CALCULAR FRETE AUTOMATICAMENTE
+    // =====================================
+
+        
     useEffect(() => {
         if (
             !isLoggedIn ||
@@ -73,45 +149,91 @@ export default function Checkout(props) {
         }
 
         let active = true
-        let expirationTimer
+        let requestTimer
+        let refreshTimer
 
         setDeliveryQuote(null)
         setDeliveryLoading(true)
         setDeliveryError("")
 
-        // Pequena espera para evitar uma cotação
-        // para cada clique rápido no carrinho.
-        const timeout = setTimeout(() => {
+        // Agenda outra tentativa em caso de erro.
+        function scheduleRetry(seconds = 60) {
+            if (!active) {
+                return
+            }
+
+            const delay = Math.max(
+                5000,
+                Math.min(Number(seconds) * 1000 || 60000, 300000)
+            )
+
+            refreshTimer = setTimeout(() => {
+                if (active) {
+                    setQuoteRefreshKey(
+                        (current) => current + 1
+                    )
+                }
+            }, delay)
+        }
+
+        // Evita solicitações a cada alteração rápida.
+        requestTimer = setTimeout(() => {
             onQuoteDelivery(selectedAddressId)
                 .then((result) => {
                     if (!active) return
 
                     const expiresIn =
-                        new Date(result.expiresAt).getTime() -
-                        Date.now()
+                        Date.parse(result.expiresAt) - Date.now()
 
-                    if (expiresIn <= 0) {
+                    if (
+                        !Number.isFinite(expiresIn) ||
+                        expiresIn <= 5000 ||
+                        !result.cartCalculation
+                    ) {
                         setDeliveryError(
-                            "A cotação expirou. Atualize o frete."
+                            "Cotação indisponível. Tentaremos novamente automaticamente."
                         )
+
+                        scheduleRetry()
                         return
                     }
 
-                    setDeliveryQuote(result)
+                    // Associa a cotação ao endereço e
+                    // aos produtos que foram consultados.
+                    setDeliveryQuote({
+                        ...result,
+                        addressId: selectedAddressId,
+                        cartSignature
+                    })
 
-                    expirationTimer = setTimeout(() => {
-                        if (!active) return
+                    setDeliveryError("")
 
-                        setDeliveryQuote(null)
-                        setDeliveryError(
-                            "A cotação expirou. Atualize o frete."
-                        )
-                    }, expiresIn)
+                    // Renova aproximadamente 15 segundos
+                    // antes de a cotação expirar.
+                    const refreshIn = Math.max(
+                        5000,
+                        expiresIn - 15000
+                    )
+
+                    refreshTimer = setTimeout(() => {
+                        if (active) {
+                            setQuoteRefreshKey(
+                                (current) => current + 1
+                            )
+                        }
+                    }, refreshIn)
                 })
                 .catch((error) => {
-                    if (active) {
-                        setDeliveryError(error.message)
-                    }
+                    if (!active) return
+
+                    setDeliveryQuote(null)
+
+                    setDeliveryError(
+                        error.message ||
+                        "Não foi possível calcular o frete."
+                    )
+
+                    scheduleRetry(error.retryAfterSeconds || 60)
                 })
                 .finally(() => {
                     if (active) {
@@ -122,33 +244,57 @@ export default function Checkout(props) {
 
         return () => {
             active = false
-            clearTimeout(timeout)
-            clearTimeout(expirationTimer)
+
+            clearTimeout(requestTimer)
+            clearTimeout(refreshTimer)
         }
     }, [
         isLoggedIn,
         selectedAddressId,
         onQuoteDelivery,
-        quoteRefreshKey
+        quoteRefreshKey,
+        cartSignature
     ])
+
+
+    // =====================================
+    // ABRIR MODAL DE ENDEREÇO
+    // =====================================
+
     function handleOpenAddressForm() {
         setAddressError("")
         setShowAddressForm(true)
     }
 
+    // =====================================
+    // FECHAR MODAL DE ENDEREÇO
+    // =====================================
+
     function handleCloseAddressForm() {
-        if (savingAddress) return
+        if (savingAddress) {
+            return
+        }
 
         setShowAddressForm(false)
         setAddressError("")
     }
 
+    // =====================================
+    // SALVAR NOVO ENDEREÇO
+    // =====================================
+
     function handleSaveAddress(data) {
+        if (savingAddress) {
+            return
+        }
+
         setSavingAddress(true)
         setAddressError("")
 
         const previousIds = new Set(
-            addresses.map((address) => String(address._id))
+            addresses.map((address) =>
+                String(address._id)
+            )
         )
 
         return onAddAddress(data)
@@ -158,7 +304,9 @@ export default function Checkout(props) {
 
                 const newAddress = updatedAddresses.find(
                     (address) =>
-                        !previousIds.has(String(address._id))
+                        !previousIds.has(
+                            String(address._id)
+                        )
                 )
 
                 if (newAddress) {
@@ -177,8 +325,9 @@ export default function Checkout(props) {
             })
     }
 
+
     // =====================================
-    // AUTENTICAÇÃO
+    // VERIFICAR AUTENTICAÇÃO
     // =====================================
 
     if (isCheckingAuth) {
@@ -206,14 +355,14 @@ export default function Checkout(props) {
     if (cart.length === 0) {
         return (
             <main className="checkout">
-                <div className="checkout__card">
+                <section className="checkout__card">
                     <h1 className="checkout__title">
                         Seu carrinho está vazio
                     </h1>
 
                     <p>
                         Adicione produtos antes de continuar
-                        com o pedido.
+                        com seu pedido.
                     </p>
 
                     <Link
@@ -222,22 +371,19 @@ export default function Checkout(props) {
                     >
                         Ver catálogo
                     </Link>
-                </div>
+                </section>
             </main>
         )
     }
 
     // =====================================
-    // DADOS CALCULADOS
+    // RENDERIZAÇÃO DO CHECKOUT
     // =====================================
-
-    const orderSummary =
-    deliveryQuote?.cartCalculation || cartCalculation
-
-    const calculatedItems = orderSummary?.items || []
 
     return (
         <main className="checkout">
+
+            {/* CABEÇALHO */}
 
             <div className="checkout__header">
                 <h1 className="checkout__title">
@@ -245,7 +391,7 @@ export default function Checkout(props) {
                 </h1>
 
                 <p className="checkout__description">
-                    Confira     seu endereço de entrega
+                    Confira seu endereço de entrega
                     e os produtos selecionados.
                 </p>
             </div>
@@ -357,6 +503,11 @@ export default function Checkout(props) {
                         </button>
 
                     </section>
+
+                    {/* =============================
+                        ENTREGA
+                    ============================= */}
+
                     <section className="checkout__card">
 
                         <h2 className="checkout__subtitle">
@@ -383,7 +534,7 @@ export default function Checkout(props) {
 
                         </div>
 
-                        {/* CARREGANDO COTAÇÃO */}
+                        {/* CARREGANDO FRETE */}
 
                         {deliveryLoading && (
                             <p
@@ -395,7 +546,7 @@ export default function Checkout(props) {
                             </p>
                         )}
 
-                        {/* ERRO DA COTAÇÃO */}
+                        {/* ERRO DE FRETE */}
 
                         {deliveryError && (
                             <p
@@ -408,7 +559,7 @@ export default function Checkout(props) {
 
                         {/* RESULTADO DA COTAÇÃO */}
 
-                        {activeQuote && !deliveryLoading && (
+                        {activeQuote && (
                             <div className="checkout__delivery-result">
 
                                 <p>
@@ -442,19 +593,33 @@ export default function Checkout(props) {
                             </div>
                         )}
 
-                        {/* ATUALIZAR FRETE */}
+                    </section>
+                    <section className="checkout__card">
 
-                        {selectedAddressId && (
-                            <button
-                                className="checkout__add-address"
-                                type="button"
-                                disabled={deliveryLoading}
-                                onClick={handleRefreshQuote}
-                            >
-                                {activeQuote
-                                    ? "Atualizar frete"
-                                    : "Tentar novamente"}
-                            </button>
+                        <div className="checkout__section-header">
+                            <div>
+                                <h2 className="checkout__subtitle">
+                                    Forma de pagamento
+                                </h2>
+
+                                <p className="checkout__description">
+                                    Escolha como deseja pagar seu pedido.
+                                </p>
+                            </div>
+                        </div>
+
+                        {paymentMethodsLoading ? (
+                            <p>Carregando formas de pagamento...</p>
+                        ) : paymentMethodsError ? (
+                            <p className="checkout__error" role="alert">
+                                {paymentMethodsError}
+                            </p>
+                        ) : (
+                            <PaymentMethods
+                                enabledMethods={enabledPaymentMethods}
+                                value={paymentMethod}
+                                onChange={setPaymentMethod}
+                            />
                         )}
 
                     </section>
@@ -470,6 +635,8 @@ export default function Checkout(props) {
                     <h2 className="checkout__subtitle">
                         Resumo do pedido
                     </h2>
+
+                    {/* PRODUTOS */}
 
                     <div className="checkout__items">
 
@@ -490,7 +657,8 @@ export default function Checkout(props) {
                                 <div
                                     className="checkout__item"
                                     key={item.productId}
-                                >   
+                                >
+
                                     <div className="checkout__image-container">
                                         <img
                                             className="checkout__image"
@@ -498,11 +666,15 @@ export default function Checkout(props) {
                                                 product?.image?.url ||
                                                 eskimoLogo
                                             }
-                                            alt={product?.name || "Produto"}
+                                            alt={
+                                                product?.name ||
+                                                "Produto"
+                                            }
                                         />
                                     </div>
 
                                     <div className="checkout__item-info">
+
                                         <strong>
                                             {product?.name ||
                                                 calculatedItem?.name ||
@@ -518,6 +690,7 @@ export default function Checkout(props) {
                                                 {calculatedItem.promotion.name}
                                             </p>
                                         )}
+
                                     </div>
 
                                     <strong className="checkout__price">
@@ -527,11 +700,14 @@ export default function Checkout(props) {
                                             )
                                             : "—"}
                                     </strong>
+
                                 </div>
                             )
                         })}
 
                     </div>
+
+                    {/* ATUALIZAÇÃO DO CARRINHO */}
 
                     {cartLoading && (
                         <p role="status">
@@ -548,11 +724,14 @@ export default function Checkout(props) {
                         </p>
                     )}
 
-                    {orderSummary && !cartLoading && (
+                    {/* VALORES */}
+
+                    {orderSummary && !cartLoading && !cartError && (
                         <div className="checkout__totals">
 
                             <div className="checkout__total-row">
                                 <span>Subtotal</span>
+
                                 <span>
                                     {formatMoney(
                                         orderSummary.subtotal
@@ -562,6 +741,7 @@ export default function Checkout(props) {
 
                             <div className="checkout__total-row">
                                 <span>Taxa de serviço</span>
+
                                 <span>
                                     {formatMoney(
                                         orderSummary.serviceFee
@@ -571,39 +751,51 @@ export default function Checkout(props) {
 
                             <div className="checkout__total-row">
                                 <span>Entrega</span>
+
                                 <span>
-                                    {deliveryQuote
-                                        ? formatMoney(deliveryQuote.deliveryFee)
+                                    {activeQuote
+                                        ? formatMoney(
+                                            activeQuote.deliveryFee
+                                        )
                                         : "A calcular"}
                                 </span>
                             </div>
 
                             <div className="checkout__total-row checkout__total-row--final">
+
                                 <strong>
-                                    {deliveryQuote
+                                    {activeQuote
                                         ? "Total com entrega"
                                         : "Total parcial"}
                                 </strong>
 
                                 <strong>
-                                    {formatMoney(orderSummary.total)}
+                                    {formatMoney(
+                                        orderSummary.total
+                                    )}
                                 </strong>
+
                             </div>
 
                         </div>
                     )}
+
+                    {/* PAGAMENTO AINDA NÃO INTEGRADO */}
 
                     <button
                         className="checkout__button"
                         type="button"
                         disabled
                     >
-                        Aguardando integração do frete
+                        {activeQuote
+                            ? "Aguardando integração do pagamento"
+                            : "Aguardando cálculo do frete"}
                     </button>
 
                     <p className="checkout__notice">
                         Nenhum pedido será registrado nesta etapa.
-                        O valor final dependerá do frete.
+                        A confirmação dependerá da integração
+                        do pagamento.
                     </p>
 
                     <Link

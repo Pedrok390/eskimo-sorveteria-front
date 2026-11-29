@@ -3,19 +3,34 @@ class Api{
         this._baseUrl = options.baseUrl;
     }
     _checkResponse(res) {
-        if (res.ok) {
-            return res.json();
-        
-        }
+        return res.json()
+            .catch(() => ({}))
+            .then((data) => {
+                if (res.ok) {
+                    return data;
+                }
 
-        return res.json().then((error) => {
-        return Promise.reject(
-            new Error(
-            error.message ||
-            "Erro na requisição"
-            )
-        );
-        });
+                const error = new Error(
+                    data.message || "Erro na requisição"
+                );
+
+                error.status = res.status;
+
+                const retryAfter =
+                    Number(
+                        data.retryAfterSeconds ||
+                        res.headers.get("Retry-After")
+                    );
+
+                if (
+                    Number.isFinite(retryAfter) &&
+                    retryAfter > 0
+                ) {
+                    error.retryAfterSeconds = retryAfter;
+                }
+
+                return Promise.reject(error);
+            });
     }
     calculateCart(storeId, items) {
         return fetch(
@@ -200,6 +215,11 @@ class Api{
             body: JSON.stringify(data)
         })
         .then((res) => this._checkResponse(res));
+    }
+    getStorePaymentMethods(storeId) {
+        return fetch(
+            `${this._baseUrl}/stores/${encodeURIComponent(storeId)}/payment-methods`
+        ).then((res) => this._checkResponse(res));
     }
 }
 const api = new Api({

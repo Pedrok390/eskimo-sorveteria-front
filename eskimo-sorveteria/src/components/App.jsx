@@ -23,6 +23,10 @@ const storeId = import.meta.env.VITE_STORE_ID
 const cartStorageKey = `cart-v2:${storeId}`
 
 function App() {
+
+    const [enabledPaymentMethods, setEnabledPaymentMethods] = useState([]);
+    const [paymentMethodsLoading, setPaymentMethodsLoading] = useState(true);
+    const [paymentMethodsError, setPaymentMethodsError] = useState("");
     // =====================================
     // CATÁLOGO
     // =====================================
@@ -126,6 +130,44 @@ function App() {
     // =====================================
     // CARREGAR CATÁLOGO
     // =====================================
+
+    useEffect(() => {
+        if (!storeId) {
+            setPaymentMethodsError("Loja não configurada");
+            setPaymentMethodsLoading(false);
+            return;
+        }
+
+        let active = true;
+
+        api.getStorePaymentMethods(storeId)
+            .then((data) => {
+                if (!active) return;
+
+                setEnabledPaymentMethods(
+                    Array.isArray(data.methods)
+                        ? data.methods
+                        : []
+                );
+
+                setPaymentMethodsError("");
+            })
+            .catch((error) => {
+                if (!active) return;
+
+                setEnabledPaymentMethods([]);
+                setPaymentMethodsError(error.message);
+            })
+            .finally(() => {
+                if (active) {
+                    setPaymentMethodsLoading(false);
+                }
+            });
+
+        return () => {
+            active = false;
+        };
+    }, []);
 
     useEffect(() => {
         let active = true
@@ -753,6 +795,9 @@ function App() {
                                 onSearchAddress={handleSearchAddresses}
                                 onAddAddress={handleAddMyAddress}
                                 onQuoteDelivery={handleQuoteDelivery}
+                                enabledPaymentMethods={enabledPaymentMethods}
+                                paymentMethodsLoading={paymentMethodsLoading}
+                                paymentMethodsError={paymentMethodsError}
                             />
                         }
                     />

@@ -16,6 +16,8 @@
     display: flex;
     flex-direction: column;
     gap: 24px;
+    margin-bottom: 32px;
+    height: fit-content;
 }
 .checkout__addresses{
     flex-direction: column;
@@ -57,6 +59,36 @@
     padding: 16px 32px;
     border-radius: 32px;
     margin-left: auto;
+}
+.checkout__delivery{
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 24px;
+    background-color: #E6E7EB;
+    border-radius: 16px;
+}
+.checkout__delivery-icon{
+    color: #ed3136;
+    font-size: 24px;
+}
+.checkout-payment{
+    padding: 16px 24px;
+    border-radius: 16px;
+}
+.checkout-payment__option{
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.checkout-payment__radio{
+    width: 18px;
+    height: 18px;
+    accent-color: #ed3136;
+}
+.checkout-payment__icon{
+    color: #ed3136;
+    font-size: 24px;
 }
 .checkout__image-container{
     width: 96px;
