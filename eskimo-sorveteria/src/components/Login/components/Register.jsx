@@ -124,11 +124,6 @@ export default function Register(props){
     const handleSubmit = (e) => {
 
         e.preventDefault();
-        console.log(isFormValid)
-        console.log(validateName(form.name))
-        console.log(validateEmail(form.email))
-        console.log(validatePassword(form.password))
-        console.log(validatePassword(form.tel))
         if(isFormValid){
             handleRegister(form)
         }

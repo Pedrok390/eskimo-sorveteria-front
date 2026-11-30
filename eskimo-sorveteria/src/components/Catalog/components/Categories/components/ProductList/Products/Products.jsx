@@ -6,7 +6,6 @@ import eskimoLogo from '../../../../../../../images/eskimo-logo.png'
 export default function Product(props){
     const { addToCart } = useContext(CurrentCartContext)
     const {product, onOpen} = props
-    console.log(product)
     const productPopup = {children: <ProductCard addToCart={addToCart} product={product} />}
     return(
         <>

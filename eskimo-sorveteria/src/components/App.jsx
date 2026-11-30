@@ -646,6 +646,79 @@ function App() {
             items: cart
         });
     }, [cart]);
+
+    
+    const handleCreatePixCheckout = useCallback(
+        ({
+            addressId,
+            cpf,
+            requestId,
+            expectedAmountInCents
+        }) => {
+
+            const token =
+                localStorage.getItem("customerToken");
+
+            if (!token) {
+                return Promise.reject(
+                    new Error(
+                        "Faça login para realizar o pagamento"
+                    )
+                );
+            }
+
+            return api.createPixCheckout(token, {
+                storeId,
+                addressId,
+
+                items: cart.map((item) => ({
+                    productId: item.productId,
+                    quantity: item.quantity
+                })),
+
+                cpf,
+                requestId,
+                expectedAmountInCents
+            });
+        },
+        [cart]
+    );
+    const handleRecoverPixCheckout = useCallback(
+        (requestId) => {
+
+            const token =
+                localStorage.getItem("customerToken");
+
+            if (!token) {
+                return Promise.reject(
+                    new Error("Faça login novamente")
+                );
+            }
+
+            return api.getPixCheckoutByRequestId(
+                token,
+                requestId
+            );
+        },
+        []
+    );
+
+    const handleGetPixCheckout = useCallback(
+        (checkoutId) => {
+
+            const token = localStorage.getItem("customerToken");
+
+            if (!token) {
+                return Promise.reject(
+                    new Error("Faça login novamente")
+                );
+            }
+
+            return api.getPixCheckout(token, checkoutId);
+        },
+        []
+    );
+
     // =====================================
     // RENDERIZAÇÃO
     // =====================================
@@ -798,6 +871,9 @@ function App() {
                                 enabledPaymentMethods={enabledPaymentMethods}
                                 paymentMethodsLoading={paymentMethodsLoading}
                                 paymentMethodsError={paymentMethodsError}
+                                onCreatePixCheckout={handleCreatePixCheckout}
+                                onGetPixCheckout={handleGetPixCheckout}
+                                onRecoverPixCheckout={handleRecoverPixCheckout}
                             />
                         }
                     />

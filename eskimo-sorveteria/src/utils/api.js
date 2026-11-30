@@ -15,6 +15,8 @@ class Api{
                 );
 
                 error.status = res.status;
+                error.code = data.code || null;
+                error.data = data;
 
                 const retryAfter =
                     Number(
@@ -72,7 +74,6 @@ class Api{
     }
 
     signup(data){
-        console.log(data)
         return fetch(`${this._baseUrl}/clients/signup`, {
             method: 'POST',
             headers: {
@@ -220,6 +221,42 @@ class Api{
         return fetch(
             `${this._baseUrl}/stores/${encodeURIComponent(storeId)}/payment-methods`
         ).then((res) => this._checkResponse(res));
+    }
+    createPixCheckout(token, data) {
+        return fetch(`${this._baseUrl}/checkout/pix`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`
+            },
+            body: JSON.stringify(data)
+        })
+        .then((res) => this._checkResponse(res));
+    }
+
+    getPixCheckout(token, checkoutId) {
+        return fetch(
+            `${this._baseUrl}/checkout/pix/${encodeURIComponent(checkoutId)}`,
+            {
+                method: "GET",
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        )
+        .then((res) => this._checkResponse(res));
+    }
+    getPixCheckoutByRequestId(token, requestId) {
+        return fetch(
+            `${this._baseUrl}/checkout/pix/request/${encodeURIComponent(requestId)}`,
+            {
+                method: "GET",
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        )
+        .then((res) => this._checkResponse(res));
     }
 }
 const api = new Api({
