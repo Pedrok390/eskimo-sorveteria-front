@@ -12,6 +12,10 @@
 .cart__button-close{
     font-size: 48px;
 }
+.cart{
+    height: 500px;
+    overflow-y: auto;
+}
 .cartItem__image-container{
     min-width: 120px;
     max-width: min-content;

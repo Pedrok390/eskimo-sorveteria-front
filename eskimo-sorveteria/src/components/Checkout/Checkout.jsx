@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react"
+import { useContext, useEffect, useRef, useState, useCallback } from "react"
 import { Link, Navigate } from "react-router-dom"
 import { IoLocationOutline } from "react-icons/io5"
 
@@ -19,7 +19,14 @@ const formatMoney = (value) =>
 
 // Apenas a interface de testes; não substitui a proteção no backend.
 const pixTestEnabled = import.meta.env.VITE_PIX_TEST_ENABLED === "true"
+const PIX_POLLING_INTERVAL = 10000
 
+const PIX_POLLING_ERROR_INTERVAL = 30000
+
+const PIX_POLLING_STATUSES = [
+    "creating",
+    "awaiting_payment"
+]
 export default function Checkout(props) {
     const { currentClient, storeId, isLoggedIn, isCheckingAuth } =
         useContext(CurrentCartContext)
@@ -464,27 +471,146 @@ function CheckoutContent({
         setIsPixPopupOpen(false)
     }
 
-    async function handleRefreshPixCheckout() {
-        if (!pixCheckout?.checkoutId || pixRefreshingRef.current) return
-        pixRefreshingRef.current = true
-        setPixRefreshing(true)
-        setPixError("")
-        try {
-            const checkout = await onGetPixCheckout(pixCheckout.checkoutId)
-            if (!mountedRef.current) return
-            if (!checkout?.checkoutId || checkout.checkoutId !== pixCheckout.checkoutId) {
-                throw new Error("Resposta inválida ao consultar o Pix.")
+    
+    const pixCheckoutId = pixCheckout?.checkoutId
+
+    const handleRefreshPixCheckout = useCallback(
+        async () => {
+
+            if (
+                !pixCheckoutId ||
+                pixRefreshingRef.current
+            ) {
+                return false
             }
-            setPixCheckout(checkout)
-        } catch (error) {
-            if (mountedRef.current) {
-                setPixError(error.message || "Não foi possível consultar o pagamento.")
+
+            pixRefreshingRef.current = true
+
+            setPixRefreshing(true)
+            setPixError("")
+
+            try {
+
+                const checkout = await onGetPixCheckout(
+                    pixCheckoutId
+                )
+
+                if (!mountedRef.current) {
+                    return false
+                }
+
+                if (
+                    !checkout?.checkoutId ||
+                    checkout.checkoutId !== pixCheckoutId
+                ) {
+                    throw new Error(
+                        "Resposta inválida ao consultar o Pix."
+                    )
+                }
+
+                setPixCheckout(checkout)
+
+                return true
+
+            } catch (error) {
+
+                if (mountedRef.current) {
+                    setPixError(
+                        error.message ||
+                        "Não foi possível consultar o pagamento."
+                    )
+                }
+
+                return false
+
+            } finally {
+
+                pixRefreshingRef.current = false
+
+                if (mountedRef.current) {
+                    setPixRefreshing(false)
+                }
             }
-        } finally {
-            pixRefreshingRef.current = false
-            if (mountedRef.current) setPixRefreshing(false)
+        },
+
+        [
+            pixCheckoutId,
+            onGetPixCheckout
+        ]
+    )
+
+    // =====================================
+    // CONSULTA AUTOMÁTICA DO PAGAMENTO PIX
+    // =====================================
+
+    const pixCheckoutStatus = pixCheckout?.status
+
+    useEffect(() => {
+
+        if (
+            !isPixPopupOpen ||
+            !pixReady ||
+            !pixCheckoutId ||
+            !PIX_POLLING_STATUSES.includes(
+                pixCheckoutStatus
+            )
+        ) {
+            return
         }
-    }
+
+        let active = true
+
+        let timeoutId
+
+        async function pollPayment() {
+
+            if (!active) {
+                return
+            }
+
+            const success =
+                await handleRefreshPixCheckout()
+
+            if (!active) {
+                return
+            }
+
+            const nextInterval = success
+                ? PIX_POLLING_INTERVAL
+                : PIX_POLLING_ERROR_INTERVAL
+
+            timeoutId = setTimeout(
+                pollPayment,
+                nextInterval
+            )
+        }
+
+        timeoutId = setTimeout(
+            pollPayment,
+            PIX_POLLING_INTERVAL
+        )
+
+        // Interromper o polling quando:
+        // - A modal for fechada;
+        // - O pagamento mudar de status;
+        // - O componente for desmontado.
+
+        return () => {
+
+            active = false
+
+            clearTimeout(timeoutId)
+        }
+
+    }, [
+        isPixPopupOpen,
+        pixReady,
+        pixCheckoutId,
+        pixCheckoutStatus,
+        handleRefreshPixCheckout
+    ])
+
+
 
     function handleRecoverPixCheckout() {
         if (pixLoading || !pixReady) return

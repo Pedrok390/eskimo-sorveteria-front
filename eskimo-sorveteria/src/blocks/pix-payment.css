@@ -1,0 +1,52 @@
+.pix-payment{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    width: 80%;
+    text-align: center;
+    margin: auto;
+}
+.pix-payment__amount{
+    font-size: 36px;
+}
+.pix-payment__timer{
+    display: flex;
+    gap: 8px;
+    color: #ed3136;
+    font-size: 18px;
+}
+.pix-payment__qr-code{
+    width: 300px;
+}
+.pix-payment__copy{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+.pix-payment__code{
+    white-space: nowrap;
+    overflow-x: auto; 
+    resize: none;
+    padding: 12px 24px;
+    border-radius: 50px;
+    height: 48px;
+    line-height: 24px;
+    width: 360px;
+}
+.pix-payment__code::-webkit-scrollbar {
+    scrollbar-width: none; 
+    display: none;
+    -ms-overflow-style: none; 
+}
+.pix-payment__button{
+    padding: 12px 24px;
+    background-color: #ed3136;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50px;
+    gap: 8px;
+}

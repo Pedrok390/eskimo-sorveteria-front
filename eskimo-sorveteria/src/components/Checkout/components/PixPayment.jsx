@@ -3,7 +3,8 @@ import {
     IoCopyOutline,
     IoTimeOutline,
     IoShieldCheckmarkOutline,
-    IoQrCodeOutline
+    IoQrCodeOutline,
+    IoCheckmarkCircleOutline
 } from "react-icons/io5"
 
 export default function PixPayment({ checkout, onRefresh, refreshing, error }) {
@@ -23,7 +24,7 @@ export default function PixPayment({ checkout, onRefresh, refreshing, error }) {
         `${String(seconds).padStart(2, "0")}`
 
     const expired = remainingSeconds === 0
-    const approved = payment.status === "approved"
+    const approved = checkout.status === "payment_approved" && payment.status === "approved"
     const terminalUnpaid = ["cancelled", "rejected", "refunded", "charged_back"].includes(payment.status)
     const canPay = checkout.status === "awaiting_payment" &&
         payment.status === "pending" &&
@@ -61,7 +62,17 @@ export default function PixPayment({ checkout, onRefresh, refreshing, error }) {
     // O título é renderizado pelo Popup existente, sem duplicação.
     return (
         <section className="pix-payment">
-            <IoQrCodeOutline className="pix-payment__icon" aria-hidden="true" />
+            {approved ? (
+                <IoCheckmarkCircleOutline
+                    className="pix-payment__icon pix-payment__icon--success"
+                    aria-hidden="true"
+                />
+            ) : (
+                <IoQrCodeOutline
+                    className="pix-payment__icon"
+                    aria-hidden="true"
+                />
+            )}
             <strong className="pix-payment__amount">{formattedAmount}</strong>
 
             {checkout.status === "needs_review" ? (
@@ -69,9 +80,23 @@ export default function PixPayment({ checkout, onRefresh, refreshing, error }) {
                     Esta tentativa precisa ser verificada. Não realize outro pagamento.
                 </p>
             ) : approved ? (
-                <p className="pix-payment__description" role="status">
-                    Pagamento identificado. Aguardando confirmação do pedido.
-                </p>
+                <div
+                    className="pix-payment__success"
+                    role="status"
+                >
+                    <h3 className="pix-payment__success-title">
+                        Pagamento aprovado!
+                    </h3>
+
+                    <p className="pix-payment__description">
+                        Seu pagamento foi recebido com sucesso.
+                    </p>
+
+                    <p className="pix-payment__description">
+                        Estamos aguardando a confirmação
+                        do seu pedido.
+                    </p>
+                </div>
             ) : checkout.status === "creating" ? (
                 <p className="pix-payment__description" role="status">
                     Seu pagamento está sendo gerado. Consulte novamente em instantes.
@@ -129,6 +154,10 @@ export default function PixPayment({ checkout, onRefresh, refreshing, error }) {
                     <div className="pix-payment__status" role="status">
                         <span className="pix-payment__status-dot" aria-hidden="true" />
                         Aguardando pagamento...
+                        <p className="pix-payment__description">
+                            A confirmação do pagamento será
+                            realizada automaticamente.
+                        </p>
                     </div>
                 </>
             )}
