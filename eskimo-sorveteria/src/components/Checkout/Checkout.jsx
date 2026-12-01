@@ -474,70 +474,63 @@ function CheckoutContent({
     
     const pixCheckoutId = pixCheckout?.checkoutId
 
-    const handleRefreshPixCheckout = useCallback(
-        async () => {
+    
+    async function handleRefreshPixCheckout() {
+        if (
+            !pixCheckout?.checkoutId ||
+            pixRefreshingRef.current
+        ) {
+            return false
+        }
+
+        pixRefreshingRef.current = true
+
+        setPixRefreshing(true)
+        setPixError("")
+
+        try {
+            const checkout = await onGetPixCheckout(
+                pixCheckout.checkoutId
+            )
+
+            if (!mountedRef.current) {
+                return false
+            }
 
             if (
-                !pixCheckoutId ||
-                pixRefreshingRef.current
+                !checkout?.checkoutId ||
+                checkout.checkoutId !== pixCheckout.checkoutId
             ) {
-                return false
-            }
-
-            pixRefreshingRef.current = true
-
-            setPixRefreshing(true)
-            setPixError("")
-
-            try {
-
-                const checkout = await onGetPixCheckout(
-                    pixCheckoutId
+                throw new Error(
+                    "Resposta inválida ao consultar o Pix."
                 )
-
-                if (!mountedRef.current) {
-                    return false
-                }
-
-                if (
-                    !checkout?.checkoutId ||
-                    checkout.checkoutId !== pixCheckoutId
-                ) {
-                    throw new Error(
-                        "Resposta inválida ao consultar o Pix."
-                    )
-                }
-
-                setPixCheckout(checkout)
-
-                return true
-
-            } catch (error) {
-
-                if (mountedRef.current) {
-                    setPixError(
-                        error.message ||
-                        "Não foi possível consultar o pagamento."
-                    )
-                }
-
-                return false
-
-            } finally {
-
-                pixRefreshingRef.current = false
-
-                if (mountedRef.current) {
-                    setPixRefreshing(false)
-                }
             }
-        },
 
-        [
-            pixCheckoutId,
-            onGetPixCheckout
-        ]
-    )
+            setPixCheckout(checkout)
+
+            return true
+
+        } catch (error) {
+
+            if (mountedRef.current) {
+                setPixError(
+                    error.message ||
+                    "Não foi possível consultar o pagamento."
+                )
+            }
+
+            return false
+
+        } finally {
+
+            pixRefreshingRef.current = false
+
+            if (mountedRef.current) {
+                setPixRefreshing(false)
+            }
+        }
+    }
+
 
     // =====================================
     // CONSULTA AUTOMÁTICA DO PAGAMENTO PIX

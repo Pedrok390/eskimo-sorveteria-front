@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef } from "react"
 import {
     IoCopyOutline,
     IoTimeOutline,
@@ -6,6 +6,15 @@ import {
     IoQrCodeOutline,
     IoCheckmarkCircleOutline
 } from "react-icons/io5"
+
+const PIX_POLLING_INTERVAL = 10000
+
+const PIX_POLLING_ERROR_INTERVAL = 30000
+
+const PIX_POLLING_STATUSES = [
+    "creating",
+    "awaiting_payment"
+]
 
 export default function PixPayment({ checkout, onRefresh, refreshing, error }) {
     const [copied, setCopied] = useState(false)
@@ -40,6 +49,75 @@ export default function PixPayment({ checkout, onRefresh, refreshing, error }) {
         setCopied(false)
         setCopyError("")
     }, [payment.qrCode])
+
+    // =====================================
+    // REFERÊNCIA DA FUNÇÃO DE CONSULTA
+    // =====================================
+
+    const refreshRef = useRef(onRefresh)
+
+    useEffect(() => {
+        refreshRef.current = onRefresh
+    }, [onRefresh])
+
+    // =====================================
+    // POLLING AUTOMÁTICO
+    // =====================================
+
+    const checkoutId = checkout.checkoutId
+    const checkoutStatus = checkout.status
+
+    useEffect(() => {
+
+        if (
+            !checkoutId ||
+            !PIX_POLLING_STATUSES.includes(checkoutStatus)
+        ) {
+            return
+        }
+
+        let active = true
+        let timeoutId
+
+        async function pollPayment() {
+
+            if (!active) return
+
+            let success = false
+
+            try {
+                if (document.visibilityState === "visible") {
+                    success = await refreshRef.current()
+                } else {
+                    success = true
+                }
+            } catch {
+                success = false
+            }
+
+            if (!active) return
+
+            timeoutId = setTimeout(
+                pollPayment,
+
+                success
+                    ? PIX_POLLING_INTERVAL
+                    : PIX_POLLING_ERROR_INTERVAL
+            )
+        }
+
+        timeoutId = setTimeout(
+            pollPayment,
+            PIX_POLLING_INTERVAL
+        )
+
+        return () => {
+            active = false
+            clearTimeout(timeoutId)
+        }
+
+    }, [checkoutId, checkoutStatus])
+
 
     async function handleCopyPix() {
         if (!canPay || Date.now() >= expiresAt) return
