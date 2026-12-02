@@ -258,6 +258,93 @@ class Api{
         )
         .then((res) => this._checkResponse(res));
     }
+
+    // =====================================
+    // CHECKOUT V2
+    // =====================================
+
+    createCheckoutV2(token, data) {
+
+        return fetch(
+            `${this._baseUrl}/checkout/v2`,
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`
+                },
+
+                body: JSON.stringify(data)
+            }
+        )
+        .then(res => this._checkResponse(res));
+    }
+
+    getCheckoutV2(token, checkoutId) {
+
+        return fetch(
+            `${this._baseUrl}/checkout/v2/${encodeURIComponent(checkoutId)}`,
+            {
+                method: "GET",
+
+                cache: "no-store",
+
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        )
+        .then(res => this._checkResponse(res));
+    }
+
+    getCheckoutV2ByRequestId(token, requestId) {
+
+        return fetch(
+            `${this._baseUrl}/checkout/v2/request/${encodeURIComponent(requestId)}`,
+            {
+                method: "GET",
+
+                cache: "no-store",
+
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        )
+        .then(res => this._checkResponse(res));
+    }
+
+    refreshCheckoutV2(token, checkoutId) {
+
+        return fetch(
+            `${this._baseUrl}/checkout/v2/${encodeURIComponent(checkoutId)}/refresh`,
+            {
+                method: "POST",
+
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        )
+        .then(res => this._checkResponse(res));
+    }
+
+    cancelCheckoutV2(token, checkoutId) {
+
+        return fetch(
+            `${this._baseUrl}/checkout/v2/${encodeURIComponent(checkoutId)}/cancel`,
+            {
+                method: "POST",
+
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
+            }
+        )
+        .then(res => this._checkResponse(res));
+    }
+
 }
 const api = new Api({
     baseUrl:

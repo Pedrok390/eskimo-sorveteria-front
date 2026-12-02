@@ -250,9 +250,6 @@ export default function PixPayment({ checkout, onRefresh, refreshing, error }) {
             >
                 {refreshing ? "Consultando..." : "Consultar situação da cobrança"}
             </button>
-            <p className="pix-payment__description">
-                Fechar esta janela não cancela o pagamento.
-            </p>
             <div className="pix-payment__security">
                 <IoShieldCheckmarkOutline aria-hidden="true" />
                 <span>Pagamento processado pelo Mercado Pago</span>

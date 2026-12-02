@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, useCallback } from "react"
+import { useContext, useEffect, useRef, useState} from "react"
 import { Link, Navigate } from "react-router-dom"
 import { IoLocationOutline } from "react-icons/io5"
 
@@ -17,15 +17,20 @@ const formatMoney = (value) =>
         currency: "BRL"
     })
 
-// Apenas a interface de testes; não substitui a proteção no backend.
-const pixTestEnabled = import.meta.env.VITE_PIX_TEST_ENABLED === "true"
+const checkoutV2Enabled =
+    import.meta.env.VITE_CHECKOUT_V2_ENABLED === "true"
+
+const pixTestEnabled =
+    checkoutV2Enabled &&
+    import.meta.env.VITE_PIX_TEST_ENABLED === "true"
+
 const PIX_POLLING_INTERVAL = 10000
 
 const PIX_POLLING_ERROR_INTERVAL = 30000
 
 const PIX_POLLING_STATUSES = [
-    "creating",
-    "awaiting_payment"
+    "open",
+    "submitted"
 ]
 export default function Checkout(props) {
     const { currentClient, storeId, isLoggedIn, isCheckingAuth } =
@@ -56,13 +61,23 @@ export default function Checkout(props) {
     }
 
     // Reinicia os estados locais quando a sessão ou a loja mudar.
-    const pixStorageKey = `pix-checkout:${storeId}:${clientId}`
+    const legacyPixStorageKey =
+    `pix-checkout:${storeId}:${clientId}`
+
+    const pixStorageKey =
+        `checkout-v2:${storeId}:${clientId}`
 
     return (
         <CheckoutContent
+
             key={pixStorageKey}
+
             {...props}
+
             pixStorageKey={pixStorageKey}
+
+            legacyPixStorageKey={legacyPixStorageKey}
+
         />
     )
 }
@@ -77,7 +92,10 @@ function CheckoutContent({
     onCreatePixCheckout,
     onGetPixCheckout,
     onRecoverPixCheckout,
-    pixStorageKey
+    onRefreshPixCheckout,
+    onCancelPixCheckout,
+    pixStorageKey,
+    legacyPixStorageKey
 }) {
     const {
         cart,
@@ -215,6 +233,15 @@ function CheckoutContent({
         async function recoverCheckout() {
             let savedRequestId = null
             try {
+                if (localStorage.getItem(legacyPixStorageKey)) {
+                    setPixRecoveryBlocked(true)
+                    setPixError(
+                        "Existe uma tentativa de pagamento da versão " +
+                        "anterior. Verifique sua situação antes de " +
+                        "iniciar uma nova compra."
+                    )
+                    return
+                }
                 savedRequestId = localStorage.getItem(pixStorageKey)
                 if (!active) return
                 setPixRequestId(savedRequestId || "")
@@ -261,7 +288,7 @@ function CheckoutContent({
 
         recoverCheckout()
         return () => { active = false }
-    }, [pixStorageKey, onRecoverPixCheckout, pixRecoveryVersion])
+    }, [pixStorageKey, legacyPixStorageKey, onRecoverPixCheckout, pixRecoveryVersion])
 
     // =====================================
     // CALCULAR FRETE AUTOMATICAMENTE
@@ -472,9 +499,6 @@ function CheckoutContent({
     }
 
     
-    const pixCheckoutId = pixCheckout?.checkoutId
-
-    
     async function handleRefreshPixCheckout() {
         if (
             !pixCheckout?.checkoutId ||
@@ -530,79 +554,6 @@ function CheckoutContent({
             }
         }
     }
-
-
-    // =====================================
-    // CONSULTA AUTOMÁTICA DO PAGAMENTO PIX
-    // =====================================
-
-    const pixCheckoutStatus = pixCheckout?.status
-
-    useEffect(() => {
-
-        if (
-            !isPixPopupOpen ||
-            !pixReady ||
-            !pixCheckoutId ||
-            !PIX_POLLING_STATUSES.includes(
-                pixCheckoutStatus
-            )
-        ) {
-            return
-        }
-
-        let active = true
-
-        let timeoutId
-
-        async function pollPayment() {
-
-            if (!active) {
-                return
-            }
-
-            const success =
-                await handleRefreshPixCheckout()
-
-            if (!active) {
-                return
-            }
-
-            const nextInterval = success
-                ? PIX_POLLING_INTERVAL
-                : PIX_POLLING_ERROR_INTERVAL
-
-            timeoutId = setTimeout(
-                pollPayment,
-                nextInterval
-            )
-        }
-
-        timeoutId = setTimeout(
-            pollPayment,
-            PIX_POLLING_INTERVAL
-        )
-
-        // Interromper o polling quando:
-        // - A modal for fechada;
-        // - O pagamento mudar de status;
-        // - O componente for desmontado.
-
-        return () => {
-
-            active = false
-
-            clearTimeout(timeoutId)
-        }
-
-    }, [
-        isPixPopupOpen,
-        pixReady,
-        pixCheckoutId,
-        pixCheckoutStatus,
-        handleRefreshPixCheckout
-    ])
-
 
 
     function handleRecoverPixCheckout() {

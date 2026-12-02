@@ -648,7 +648,13 @@ function App() {
     }, [cart]);
 
     
+    
+    // =====================================
+    // CRIAR CHECKOUT PIX V2
+    // =====================================
+
     const handleCreatePixCheckout = useCallback(
+
         ({
             addressId,
             cpf,
@@ -660,6 +666,7 @@ function App() {
                 localStorage.getItem("customerToken");
 
             if (!token) {
+
                 return Promise.reject(
                     new Error(
                         "Faça login para realizar o pagamento"
@@ -667,57 +674,275 @@ function App() {
                 );
             }
 
-            return api.createPixCheckout(token, {
+            return api.createCheckoutV2(token, {
+
                 storeId,
+
                 addressId,
 
-                items: cart.map((item) => ({
+                items: cart.map(item => ({
+
                     productId: item.productId,
+
                     quantity: item.quantity
+
                 })),
 
                 cpf,
+
                 requestId,
+
                 expectedAmountInCents
+
             });
         },
+
         [cart]
+
     );
+
+    // =====================================
+    // RECUPERAR CHECKOUT PELO REQUEST ID
+    // =====================================
+
     const handleRecoverPixCheckout = useCallback(
+
         (requestId) => {
 
             const token =
                 localStorage.getItem("customerToken");
 
             if (!token) {
+
                 return Promise.reject(
                     new Error("Faça login novamente")
                 );
             }
 
-            return api.getPixCheckoutByRequestId(
+            return api.getCheckoutV2ByRequestId(
+
                 token,
+
                 requestId
+
             );
         },
+
         []
+
     );
 
+    // =====================================
+    // CONSULTAR CHECKOUT
+    // =====================================
+
     const handleGetPixCheckout = useCallback(
+
         (checkoutId) => {
 
-            const token = localStorage.getItem("customerToken");
+            const token =
+                localStorage.getItem("customerToken");
 
             if (!token) {
+
                 return Promise.reject(
                     new Error("Faça login novamente")
                 );
             }
 
-            return api.getPixCheckout(token, checkoutId);
+            return api.getCheckoutV2(
+
+                token,
+
+                checkoutId
+
+            );
         },
+
         []
+
     );
+
+    // =====================================
+    // SINCRONIZAR PAGAMENTO
+    // =====================================
+
+    
+    const pixCheckoutId =
+        pixCheckout?.checkoutId
+
+    const handleUpdatePixCheckout = useCallback(
+
+        async (action = "read") => {
+
+            if (
+                !pixCheckoutId ||
+                pixRefreshingRef.current
+            ) {
+                return false
+            }
+
+            pixRefreshingRef.current = true
+
+            setPixRefreshing(true)
+
+            setPixError("")
+
+            try {
+
+                let checkout
+
+                switch (action) {
+
+                    case "refresh":
+
+                        checkout =
+                            await onRefreshPixCheckout(
+                                pixCheckoutId
+                            )
+
+                        break
+
+                    case "cancel":
+
+                        checkout =
+                            await onCancelPixCheckout(
+                                pixCheckoutId
+                            )
+
+                        break
+
+                    default:
+
+                        checkout =
+                            await onGetPixCheckout(
+                                pixCheckoutId
+                            )
+
+                }
+
+                if (!mountedRef.current) {
+
+                    return false
+                }
+
+                if (
+                    !checkout?.checkoutId ||
+
+                    checkout.checkoutId !==
+                        pixCheckoutId
+                ) {
+
+                    throw new Error(
+                        "Resposta inválida do checkout."
+                    )
+                }
+
+                setPixCheckout(checkout)
+
+                return true
+
+            } catch (error) {
+
+                if (mountedRef.current) {
+
+                    setPixError(
+                        error.message ||
+                        "Não foi possível consultar o pagamento."
+                    )
+                }
+
+                return false
+
+            } finally {
+
+                pixRefreshingRef.current = false
+
+                if (mountedRef.current) {
+
+                    setPixRefreshing(false)
+                }
+            }
+
+        },
+
+        [
+            pixCheckoutId,
+
+            onGetPixCheckout,
+
+            onRefreshPixCheckout,
+
+            onCancelPixCheckout
+        ]
+
+    )
+
+    function handleRefreshPixCheckout() {
+
+        return handleUpdatePixCheckout("refresh")
+    }
+
+    async function handleCancelPixCheckout() {
+
+        if (
+            pixRefreshingRef.current ||
+
+            pixCheckout?.paymentStatus !== "unpaid" ||
+
+            pixCheckout?.needsReview
+        ) {
+
+            return false
+        }
+
+        const confirmed = window.confirm(
+
+            "Deseja cancelar esta compra? " +
+            "O sistema verificará a situação do pagamento."
+
+        )
+
+        if (!confirmed) {
+
+            return false
+        }
+
+        return handleUpdatePixCheckout("cancel")
+    }
+
+
+    // =====================================
+    // CANCELAR CHECKOUT
+    // =====================================
+
+    const handleCancelPixCheckout = useCallback(
+
+        (checkoutId) => {
+
+            const token =
+                localStorage.getItem("customerToken");
+
+            if (!token) {
+
+                return Promise.reject(
+                    new Error("Faça login novamente")
+                );
+            }
+
+            return api.cancelCheckoutV2(
+
+                token,
+
+                checkoutId
+
+            );
+        },
+
+        []
+
+    );
+
 
     // =====================================
     // RENDERIZAÇÃO
@@ -861,6 +1086,7 @@ function App() {
                         </Route>
 
                     </Route>
+                    
                     <Route
                         path="/checkout"
                         element={
@@ -868,15 +1094,35 @@ function App() {
                                 onSearchAddress={handleSearchAddresses}
                                 onAddAddress={handleAddMyAddress}
                                 onQuoteDelivery={handleQuoteDelivery}
-                                enabledPaymentMethods={enabledPaymentMethods}
-                                paymentMethodsLoading={paymentMethodsLoading}
-                                paymentMethodsError={paymentMethodsError}
-                                onCreatePixCheckout={handleCreatePixCheckout}
-                                onGetPixCheckout={handleGetPixCheckout}
-                                onRecoverPixCheckout={handleRecoverPixCheckout}
+                                enabledPaymentMethods={
+                                    enabledPaymentMethods
+                                }
+                                paymentMethodsLoading={
+                                    paymentMethodsLoading
+                                }
+                                paymentMethodsError={
+                                    paymentMethodsError
+                                }
+                                onCreatePixCheckout={
+                                    handleCreatePixCheckout
+                                }
+                                onGetPixCheckout={
+                                    handleGetPixCheckout
+                                }
+                                onRecoverPixCheckout={
+                                    handleRecoverPixCheckout
+                                }
+                                onRefreshPixCheckout={
+                                    handleRefreshPixCheckout
+                                }
+                                onCancelPixCheckout={
+                                    handleCancelPixCheckout
+                                }
                             />
+
                         }
                     />
+
 
                 </Routes>
 
