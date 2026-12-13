@@ -4,6 +4,9 @@ import { useNavigate } from "react-router-dom"
 import CurrentCartContext from "../../../../../contexts/CurrentCartContext"
 import CartItems from "./CartItems"
 
+import OnlineStoreStatus from
+    "../../../../OnlineStoreStatus/OnlineStoreStatus"
+
 const formatMoney = (value) =>
     Number(value).toLocaleString("pt-BR", {
         style: "currency",
@@ -15,7 +18,11 @@ export default function Cart({ onCloseSideBar }) {
         cart,
         cartCalculation,
         cartLoading,
-        cartError
+
+        cartError,
+
+        onlineStoreStatus
+
     } = useContext(CurrentCartContext)
 
     const navigate = useNavigate()
@@ -68,6 +75,14 @@ export default function Cart({ onCloseSideBar }) {
             </div>
 
             <div className="cart__finish">
+
+                <OnlineStoreStatus
+
+                    state={onlineStoreStatus}
+
+                    compact
+
+                />
 
                 {cartLoading && (
                     <p

@@ -1,3 +1,5 @@
+import { API_BASE_URL } from "../config/environment.js";
+
 class Api{
     constructor(options){
         this._baseUrl = options.baseUrl;
@@ -217,6 +219,24 @@ class Api{
         })
         .then((res) => this._checkResponse(res));
     }
+    getStoreOnlineStatus(storeId, signal) {
+
+        return fetch(
+
+            this._baseUrl +
+            "/stores/" +
+            encodeURIComponent(storeId) +
+            "/online-status",
+
+            {
+                method: "GET",
+                cache: "no-store",
+                signal
+            }
+
+        ).then(res => this._checkResponse(res));
+    }
+
     getStorePaymentMethods(storeId) {
         return fetch(
             `${this._baseUrl}/stores/${encodeURIComponent(storeId)}/payment-methods`
@@ -348,8 +368,7 @@ class Api{
 }
 const api = new Api({
     baseUrl:
-    import.meta.env.VITE_API_URL ||
-    "http://localhost:3000"
+    API_BASE_URL
 })
 
 export default api

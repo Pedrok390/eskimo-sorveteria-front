@@ -19,10 +19,19 @@ import AccountOrders from "./Account/components/AccountOrders"
 import CurrentCartContext from "../contexts/CurrentCartContext"
 import api from "../utils/api"
 
+import useOnlineStoreStatus from
+    "../utils/useOnlineStoreStatus"
+
+import OnlineStoreStatus from
+    "./OnlineStoreStatus/OnlineStoreStatus"
+
 const storeId = import.meta.env.VITE_STORE_ID
 const cartStorageKey = `cart-v2:${storeId}`
 
 function App() {
+
+    const onlineStoreStatus =
+        useOnlineStoreStatus(storeId)
 
     const [enabledPaymentMethods, setEnabledPaymentMethods] = useState([])
     const [paymentMethodsLoading, setPaymentMethodsLoading] = useState(true)
@@ -930,6 +939,8 @@ function App() {
                 setProductQuantity,
                 storeId,
 
+                onlineStoreStatus,
+
                 isLoggedIn,
                 currentClient,
                 isCheckingAuth
@@ -946,6 +957,18 @@ function App() {
                     sideBar={sideBar}
                     onLogout={handleLogout}
                 />
+
+                {(
+                    location.pathname === "/" ||
+                    location.pathname === "/catalog"
+                ) && (
+
+                    <OnlineStoreStatus
+
+                        state={onlineStoreStatus}
+
+                    />
+                )}
 
                 <Routes>
 

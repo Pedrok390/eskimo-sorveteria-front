@@ -16,6 +16,17 @@ import Popup from "../Catalog/components/Popup/Popup"
 import PaymentMethods from "./components/PaymentMethods"
 import PixPayment from "./components/PixPayment"
 
+import OnlineStoreStatus from
+    "../OnlineStoreStatus/OnlineStoreStatus"
+
+import {
+
+    canStartOnlineCheckout,
+
+    getCheckoutAvailabilityMessage
+
+} from "../../utils/onlineStoreStatus"
+
 import {
     formatCpf,
     normalizeCpf,
@@ -130,7 +141,11 @@ function CheckoutContent({
         cartLoading,
         cartError,
         products,
-        currentClient
+
+        currentClient,
+
+        onlineStoreStatus
+
     } = useContext(CurrentCartContext)
 
     // =====================================
@@ -259,7 +274,17 @@ function CheckoutContent({
     const calculatedItems =
         orderSummary?.items || []
 
+    const storeAcceptingOrders =
+        canStartOnlineCheckout(onlineStoreStatus)
+
+    const storeAvailabilityMessage =
+        getCheckoutAvailabilityMessage(
+            onlineStoreStatus
+        )
+
     const canGeneratePix = Boolean(
+
+        storeAcceptingOrders &&
 
         pixTestEnabled &&
         pixReady &&
@@ -822,7 +847,21 @@ function CheckoutContent({
 
             if (!mountedRef.current) return
 
-            if (error.code === "CHECKOUT_AMOUNT_CHANGED") {
+            if (error.code === "ONLINE_STORE_CLOSED") {
+
+                // Preservar o identificador da tentativa
+                // e verificar seu estado antes de repetir.
+
+                setPixRecoveryBlocked(true)
+
+                setPixError(
+
+                    error.message ||
+
+                    "A loja fechou antes da conclusao do pedido."
+                )
+
+            } else if (error.code === "CHECKOUT_AMOUNT_CHANGED") {
 
                 setPixError(
                     "O valor do pedido foi atualizado. " +
@@ -2000,6 +2039,34 @@ function CheckoutContent({
 
                     {/* PAGAMENTO PIX */}
 
+                    {!hasPixCheckout && (
+
+                        <>
+
+                            <OnlineStoreStatus
+
+                                state={onlineStoreStatus}
+
+                                compact
+
+                            />
+
+                            {!storeAcceptingOrders && (
+
+                                <p className="checkout__online-hours-notice">
+
+                                    Seu carrinho sera preservado.
+                                    Voce podera realizar o pagamento
+                                    quando a loja voltar a aceitar pedidos.
+
+                                </p>
+
+                            )}
+
+                        </>
+
+                    )}
+
                     {pixError && (
 
                         <p className="checkout__error" role="alert">
@@ -2060,7 +2127,9 @@ function CheckoutContent({
                                     ? "Pagamento em fase de testes"
                                     : pixRecoveryBlocked
                                         ? "Verifique a tentativa de pagamento"
-                                        : !activeQuote
+                                        : !storeAcceptingOrders
+                                            ? storeAvailabilityMessage
+                                            : !activeQuote
                                             ? "Aguardando cálculo do frete"
                                             : paymentMethod !== "pix"
                                                 ? "Selecione o Pix"
