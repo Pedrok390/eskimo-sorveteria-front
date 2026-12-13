@@ -19,7 +19,8 @@ import PixPayment from "./components/PixPayment"
 import {
     formatCpf,
     normalizeCpf,
-    isValidCpf
+    isValidCpf,
+    resolveFiscalRecipientCpf
 } from "../../utils/cpf"
 
 import eskimoLogo from "../../images/eskimo-logo.png"
@@ -161,6 +162,39 @@ function CheckoutContent({
     const [cpf, setCpf] = useState("")
     const [cpfTouched, setCpfTouched] = useState(false)
 
+    const [
+        useDifferentFiscalCpf,
+        setUseDifferentFiscalCpf
+    ] = useState(false)
+
+    const [
+        fiscalRecipientCpf,
+        setFiscalRecipientCpf
+    ] = useState("")
+
+    const [
+        fiscalRecipientTouched,
+        setFiscalRecipientTouched
+    ] = useState(false)
+
+    const effectiveFiscalCpf =
+        resolveFiscalRecipientCpf(
+            cpf,
+            fiscalRecipientCpf,
+            useDifferentFiscalCpf
+        )
+
+    const fiscalRecipientIsValid =
+        !useDifferentFiscalCpf ||
+        isValidCpf(fiscalRecipientCpf)
+
+    const fiscalRecipientError =
+        useDifferentFiscalCpf &&
+        fiscalRecipientTouched &&
+        !fiscalRecipientIsValid
+            ? "Informe um CPF fiscal v\u00e1lido."
+            : ""
+
     const cpfIsValid = isValidCpf(cpf)
 
     const cpfError =
@@ -251,7 +285,9 @@ function CheckoutContent({
         enabledPaymentMethods.includes("pix") &&
 
         paymentMethod === "pix" &&
-        cpfIsValid
+        cpfIsValid &&
+        fiscalRecipientIsValid &&
+        Boolean(effectiveFiscalCpf)
     )
 
     // =====================================
@@ -279,6 +315,9 @@ function CheckoutContent({
 
             setCpf("")
             setCpfTouched(false)
+            setFiscalRecipientCpf("")
+            setFiscalRecipientTouched(false)
+            setUseDifferentFiscalCpf(false)
         }
 
     }, [paymentMethod])
@@ -369,6 +408,9 @@ function CheckoutContent({
                 setPixCheckout(checkout)
                 setCpf("")
                 setCpfTouched(false)
+                setFiscalRecipientCpf("")
+                setFiscalRecipientTouched(false)
+                setUseDifferentFiscalCpf(false)
                 setShowAddressForm(false)
                 setIsPixPopupOpen(true)
 
@@ -649,6 +691,9 @@ function CheckoutContent({
 
             setCpf("")
             setCpfTouched(false)
+            setFiscalRecipientCpf("")
+            setFiscalRecipientTouched(false)
+            setUseDifferentFiscalCpf(false)
         }
     }
 
@@ -659,6 +704,11 @@ function CheckoutContent({
     async function handleGeneratePix() {
 
         setCpfTouched(true)
+
+        if (useDifferentFiscalCpf) {
+
+            setFiscalRecipientTouched(true)
+        }
 
         if (
             pixSubmittingRef.current ||
@@ -739,6 +789,9 @@ function CheckoutContent({
 
                     cpf: normalizeCpf(cpf),
 
+                    fiscalRecipientCpf:
+                        effectiveFiscalCpf,
+
                     requestId,
 
                     expectedAmountInCents
@@ -759,6 +812,9 @@ function CheckoutContent({
 
             setCpf("")
             setCpfTouched(false)
+            setFiscalRecipientCpf("")
+            setFiscalRecipientTouched(false)
+            setUseDifferentFiscalCpf(false)
 
             setIsPixPopupOpen(true)
 
@@ -1101,6 +1157,9 @@ function CheckoutContent({
 
             setCpf("")
             setCpfTouched(false)
+            setFiscalRecipientCpf("")
+            setFiscalRecipientTouched(false)
+            setUseDifferentFiscalCpf(false)
 
             setIsPixPopupOpen(false)
             setDeliveryQuote(null)
@@ -1597,9 +1656,148 @@ function CheckoutContent({
                                             id="checkout-cpf-notice"
                                             className="checkout-payment__cpf-notice"
                                         >
-                                            Seu CPF será utilizado para processar
-                                            o pagamento e não será salvo no seu cadastro.
+                                            Seu CPF ser&aacute; utilizado para
+                                            processar o pagamento e identificar
+                                            o comprador na nota fiscal.
+                                            Os dados fiscais ser&atilde;o
+                                            registrados nesta compra.
                                         </p>
+
+                                        <label
+                                            className="checkout-payment__cpf-label"
+                                            htmlFor="checkout-different-fiscal-cpf"
+                                        >
+                                            <input
+                                                id="checkout-different-fiscal-cpf"
+                                                type="checkbox"
+
+                                                checked={
+                                                    useDifferentFiscalCpf
+                                                }
+
+                                                disabled={pixLoading}
+
+                                                onChange={event => {
+
+                                                    setUseDifferentFiscalCpf(
+                                                        event.target.checked
+                                                    )
+
+                                                    setFiscalRecipientCpf("")
+
+                                                    setFiscalRecipientTouched(false)
+                                                }}
+                                            />
+
+                                            {" "}
+                                            Informar outro CPF para a nota fiscal
+                                        </label>
+
+                                        {useDifferentFiscalCpf && (
+
+                                            <>
+
+                                                <label
+                                                    className="checkout-payment__cpf-label"
+                                                    htmlFor="checkout-fiscal-cpf"
+                                                >
+                                                    CPF do destinat&aacute;rio da nota fiscal *
+                                                </label>
+
+                                                <input
+                                                    id="checkout-fiscal-cpf"
+
+                                                    className={
+                                                        "checkout-payment__cpf-input" +
+                                                        (
+                                                            fiscalRecipientError
+                                                                ? " checkout-payment__cpf-input--error"
+                                                                : ""
+                                                        )
+                                                    }
+
+                                                    type="text"
+
+                                                    inputMode="numeric"
+
+                                                    autoComplete="off"
+
+                                                    placeholder="000.000.000-00"
+
+                                                    maxLength={14}
+
+                                                    value={fiscalRecipientCpf}
+
+                                                    disabled={pixLoading}
+
+                                                    required
+
+                                                    onChange={event => {
+
+                                                        const value =
+                                                            formatCpf(
+                                                                event.target.value
+                                                            )
+
+                                                        setFiscalRecipientCpf(
+                                                            value
+                                                        )
+
+                                                        if (
+                                                            normalizeCpf(value).length === 11
+                                                        ) {
+
+                                                            setFiscalRecipientTouched(
+                                                                true
+                                                            )
+                                                        }
+                                                    }}
+
+                                                    onBlur={() =>
+                                                        setFiscalRecipientTouched(
+                                                            true
+                                                        )
+                                                    }
+
+                                                    aria-invalid={
+                                                        Boolean(
+                                                            fiscalRecipientError
+                                                        )
+                                                    }
+
+                                                    aria-describedby={
+                                                        fiscalRecipientError
+
+                                                            ? "checkout-fiscal-cpf-error checkout-fiscal-cpf-notice"
+
+                                                            : "checkout-fiscal-cpf-notice"
+                                                    }
+                                                />
+
+                                                {fiscalRecipientError && (
+
+                                                    <p
+                                                        id="checkout-fiscal-cpf-error"
+                                                        className="checkout__error"
+                                                        role="alert"
+                                                    >
+                                                        {fiscalRecipientError}
+                                                    </p>
+
+                                                )}
+
+                                                <p
+                                                    id="checkout-fiscal-cpf-notice"
+                                                    className="checkout-payment__cpf-notice"
+                                                >
+                                                    Este CPF ser&aacute; utilizado
+                                                    na nota fiscal, sem alterar
+                                                    o CPF do pagamento.
+                                                </p>
+
+                                            </>
+
+                                        )}
 
                                     </div>
 
@@ -1868,7 +2066,9 @@ function CheckoutContent({
                                                 ? "Selecione o Pix"
                                                 : !cpfIsValid
                                                     ? "Informe um CPF válido"
-                                                    : "Gerar pagamento Pix"}
+                                                    : !fiscalRecipientIsValid
+                                                        ? "Confira o CPF fiscal"
+                                                        : "Gerar pagamento Pix"}
 
                         </button>
 

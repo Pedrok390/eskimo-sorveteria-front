@@ -771,6 +771,7 @@ function App() {
         ({
             addressId,
             cpf,
+            fiscalRecipientCpf,
             requestId,
             expectedAmountInCents
         }) => {
@@ -797,6 +798,8 @@ function App() {
                 })),
 
                 cpf,
+
+                fiscalRecipientCpf,
 
                 requestId,
 

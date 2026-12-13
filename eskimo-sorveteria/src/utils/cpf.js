@@ -38,3 +38,37 @@ export function isValidCpf(value) {
         calculateDigit(10) === Number(cpf[10])
     );
 }
+
+
+// =====================================
+// IDENTIFICACAO FISCAL DO COMPRADOR
+// =====================================
+
+export function resolveFiscalRecipientCpf(
+    payerCpf,
+    alternativeCpf,
+    useAlternative = false
+) {
+
+    if (typeof useAlternative !== "boolean") {
+
+        return null;
+    }
+
+    if (!isValidCpf(payerCpf)) {
+
+        return null;
+    }
+
+    const selected = useAlternative
+
+        ? alternativeCpf
+
+        : payerCpf;
+
+    return isValidCpf(selected)
+
+        ? normalizeCpf(selected)
+
+        : null;
+}
