@@ -1,19 +1,19 @@
-
-import { useContext } from "react"
-import CurrentCartContext from "../../../../../../contexts/CurrentCartContext"
 import Product from "./Products/Products"
 
-export default function ProductList(props) {
-    const { category, onOpen } = props
+export default function ProductList({
+    category,
+    products,
+    onOpen
+}) {
 
-    const { products } = useContext(CurrentCartContext)
+    if (!products.length) {
 
-    const filteredProducts = products.filter(
-        (product) => product.category === category
-    )
+        return null
+    }
 
     return (
-        <div className="product__list">
+
+        <section className="product__list">
 
             <h3 className="product__list-title">
                 {category}
@@ -21,16 +21,19 @@ export default function ProductList(props) {
 
             <div className="product__list-container">
 
-                {filteredProducts.map((product) => (
+                {products.map(product => (
+
                     <Product
                         key={product._id}
                         product={product}
                         onOpen={onOpen}
                     />
+
                 ))}
 
             </div>
 
-        </div>
+        </section>
+
     )
 }

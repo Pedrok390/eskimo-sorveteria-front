@@ -1,0 +1,196 @@
+/* ESKIMO CATALOG CARD ADJUSTMENTS START */
+
+/* PRODUCT CARD */
+
+.catalog .product {
+    --catalog-image-height: 190px;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+/* PRODUCT IMAGE CONTAINER */
+
+.catalog .product__image-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    height: var(--catalog-image-height);
+    min-height: var(--catalog-image-height);
+    max-height: var(--catalog-image-height);
+    flex: 0 0 var(--catalog-image-height);
+    aspect-ratio: auto;
+    margin: 10px 10px 0;
+    padding: 6px;
+    box-sizing: border-box;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #f8f6f5;
+}
+
+/* PRODUCT IMAGE */
+
+.catalog .product__image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    max-width: 100%;
+    max-height: 100%;
+    aspect-ratio: auto;
+    object-fit: contain;
+    object-position: center;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+/* PRODUCT INFORMATION */
+
+.catalog .product__info {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    padding: 14px;
+    gap: 10px;
+    box-sizing: border-box;
+}
+
+/* PRODUCT NAME */
+
+.catalog .product__name {
+    font-size: 18px;
+    font-weight: 650;
+    line-height: 1.35;
+    min-height: 2.7em;
+    margin: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: var(--sf-ink);
+}
+
+/* PRODUCT PRICE */
+
+.catalog .product__price {
+    font-size: 25px;
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+    color: var(--sf-ink);
+}
+
+/* ADD TO CART BUTTON */
+
+.catalog .product__button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    margin: 8px 0 0;
+    padding: 10px 6px;
+    box-sizing: border-box;
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.3;
+    border-radius: 9px;
+    gap: 7px;
+}
+
+.catalog .product__button-icon {
+    width: 19px;
+    flex-shrink: 0;
+}
+
+/* PRODUCT GRID */
+
+.catalog .product__list-container {
+    align-items: stretch;
+    gap: 14px;
+}
+
+/* TABLETS */
+
+@media (max-width: 1180px) {
+    .catalog .product {
+        --catalog-image-height: 180px;
+    }
+    .catalog .product__name {
+        font-size: 17px;
+    }
+    .catalog .product__price {
+        font-size: 23px;
+    }
+    .catalog .product__button {
+        font-size: 12px;
+    }
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+    .catalog .product {
+        --catalog-image-height: 150px;
+    }
+    .catalog .product__list-container {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+    .catalog .product__image-container {
+        margin: 7px 7px 0;
+        padding: 5px;
+        border-radius: 9px;
+    }
+    .catalog .product__info {
+        padding: 10px;
+        gap: 8px;
+    }
+    .catalog .product__name {
+        font-size: 15px;
+        line-height: 1.35;
+        min-height: 2.7em;
+    }
+    .catalog .product__price {
+        font-size: 21px;
+    }
+    .catalog .product__button {
+        font-size: 11px;
+        min-height: 42px;
+        padding: 8px 4px;
+        gap: 4px;
+    }
+    .catalog .product__button-icon {
+        width: 15px;
+    }
+}
+
+/* SMALL MOBILE */
+
+@media (max-width: 360px) {
+    .catalog .product {
+        --catalog-image-height: 130px;
+    }
+    .catalog .product__name {
+        font-size: 14px;
+    }
+    .catalog .product__price {
+        font-size: 19px;
+    }
+    .catalog .product__button {
+        font-size: 10px;
+    }
+}
+
+/* ESKIMO CATALOG CARD ADJUSTMENTS END */

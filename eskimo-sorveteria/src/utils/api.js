@@ -1,3 +1,5 @@
+import { coalesceRequest, createRequestKey } from "./requestCoalescing.mjs";
+
 import { API_BASE_URL } from "../config/environment.js";
 
 class Api{
@@ -37,7 +39,9 @@ class Api{
             });
     }
     calculateCart(storeId, items) {
-        return fetch(
+        return coalesceRequest(
+            createRequestKey(this._baseUrl, "cart-calculation", storeId, items),
+            () => fetch(
             `${this._baseUrl}/cart/online/calculate`,
             {
                 method: "POST",
@@ -50,17 +54,21 @@ class Api{
                 })
             }
         )
-        .then((res) => this._checkResponse(res));
+        .then((res) => this._checkResponse(res))
+        );
     }
     getProducts(){
         return fetch(`${this._baseUrl}/products`)
         .then((res) => this._checkResponse(res));
     }
     getStoreCatalog(storeId) {
-        return fetch(
+        return coalesceRequest(
+            createRequestKey(this._baseUrl, "catalog", storeId),
+            () => fetch(
             `${this._baseUrl}/stores/${encodeURIComponent(storeId)}/catalog`
         )
-        .then((res) => this._checkResponse(res));
+        .then((res) => this._checkResponse(res))
+        );
     }
     checkEmail(email){
         return fetch(`${this._baseUrl}/clients`,{
@@ -75,6 +83,57 @@ class Api{
         .then((res) => this._checkResponse(res))
     }
 
+    requestRegistrationCode(email) {
+
+        return fetch(
+
+            this._baseUrl + "/clients/signup/send-code",
+
+            {
+
+                method: "POST",
+
+                headers: {
+
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({ email }),
+
+                cache: "no-store"
+            }
+
+        ).then(res => this._checkResponse(res));
+    }
+
+    verifyRegistrationCode(email, code) {
+
+        return fetch(
+
+            this._baseUrl + "/clients/signup/verify-code",
+
+            {
+
+                method: "POST",
+
+                headers: {
+
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+
+                    email,
+
+                    code
+                }),
+
+                cache: "no-store"
+            }
+
+        ).then(res => this._checkResponse(res));
+    }
+
     signup(data){
         return fetch(`${this._baseUrl}/clients/signup`, {
             method: 'POST',
@@ -86,11 +145,90 @@ class Api{
                 email: data.email,
                 password: data.password,
                 phone: data.tel,
+                registrationToken: data.registrationToken,
             })
         })
         .then((res) => this._checkResponse(res))
     }
-    
+
+    logoutCustomer(token) {
+
+        return fetch(
+
+            this._baseUrl + "/clients/logout",
+
+            {
+
+                method: "POST",
+
+                headers: {
+
+                    Authorization:
+                        "Bearer " + token
+                },
+
+                keepalive: true
+            }
+
+        ).then(res => this._checkResponse(res))
+    }
+
+    requestPasswordReset(email) {
+
+        return fetch(
+            this._baseUrl + "/clients/password/reset/request",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ email })
+            }
+        ).then(res => this._checkResponse(res));
+    }
+
+    verifyPasswordReset(email, code) {
+
+        return fetch(
+
+            this._baseUrl + "/clients/password/reset/verify",
+
+            {
+
+                method: "POST",
+
+                headers: {
+
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+
+                    email,
+
+                    code
+                }),
+
+                cache: "no-store"
+            }
+
+        ).then(res => this._checkResponse(res));
+    }
+
+    resetPassword(data) {
+
+        return fetch(
+            this._baseUrl + "/clients/password/reset/confirm",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(data)
+            }
+        ).then(res => this._checkResponse(res));
+    }
+
     getCurrentClient(token) {
         return fetch(`${this._baseUrl}/clients/me`, {
             method: "GET",
@@ -138,14 +276,27 @@ class Api{
         })
         .then((res) => this._checkResponse(res))
     }
-    getMyOrders(token) {
-        return fetch(`${this._baseUrl}/orders/my`, {
-            headers: {
-            "Authorization": `Bearer ${token}`
+    getMyOrders(token, { signal } = {}) {
+
+        return fetch(
+
+            this._baseUrl + "/orders/my",
+
+            {
+
+                headers: {
+
+                    Authorization: "Bearer " + token
+                },
+
+                cache: "no-store",
+
+                signal
             }
-        })
-        .then((res) => this._checkResponse(res))
+
+        ).then(res => this._checkResponse(res))
     }
+
     updateMyData(token, data) {
         return fetch(`${this._baseUrl}/clients/me`, {
             method: "PATCH",
@@ -153,7 +304,10 @@ class Api{
             "Content-Type": "application/json",
             "Authorization": `Bearer ${token}`
             },
-            body: JSON.stringify(data)
+            body: JSON.stringify({
+                name: data.name,
+                phone: data.phone
+            })
         })
         .then((res) => this._checkResponse(res));
     }
@@ -176,7 +330,17 @@ class Api{
             "Content-Type": "application/json",
             "Authorization": `Bearer ${token}`
             },
-            body: JSON.stringify(data)
+            body: JSON.stringify({
+                    label: data.label,
+                    street: data.street,
+                    number: data.number,
+                    complement: data.complement,
+                    neighborhood: data.neighborhood,
+                    city: data.city,
+                    state: data.state,
+                    zipCode: data.zipCode,
+                    reference: data.reference
+                })
         })
         .then((res) => this._checkResponse(res));
         }
@@ -190,7 +354,17 @@ class Api{
                 "Content-Type": "application/json",
                 "Authorization": `Bearer ${token}`
             },
-            body: JSON.stringify(data)
+            body: JSON.stringify({
+                    label: data.label,
+                    street: data.street,
+                    number: data.number,
+                    complement: data.complement,
+                    neighborhood: data.neighborhood,
+                    city: data.city,
+                    state: data.state,
+                    zipCode: data.zipCode,
+                    reference: data.reference
+                })
             }
         )
         .then((res) => this._checkResponse(res));

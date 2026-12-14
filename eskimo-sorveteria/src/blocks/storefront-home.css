@@ -1,0 +1,194 @@
+/* HOME */
+
+.storefront-home {
+    width: min(1320px, calc(100% - 64px));
+    margin: 32px auto 56px;
+}
+
+.storefront-home .hero {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    max-width: none;
+    min-height: 480px;
+    margin: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    padding: 0;
+    border-radius: 28px;
+    background: linear-gradient(115deg,#fff0ea 0%,#fff7f0 65%,#ffe2de 100%);
+}
+
+.storefront-home .hero__container {
+    z-index: 1;
+    padding: clamp(28px,5vw,72px);
+    min-width: 0;
+}
+
+.storefront-home .hero__badge {
+    padding: 8px 13px;
+    background: #fff;
+    color: var(--sf-red-dark);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 24px;
+}
+
+.storefront-home .hero__badge span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.storefront-home .hero__title {
+    font-size: clamp(36px,4.5vw,64px);
+    line-height: 1.08;
+    letter-spacing: -.045em;
+    font-weight: 750;
+    margin: 0 0 22px;
+    color: var(--sf-ink);
+}
+
+.storefront-home .hero__title em {
+    color: var(--sf-red-dark);
+    font-style: normal;
+}
+
+.storefront-home .hero__description {
+    max-width: 440px;
+    font-size: clamp(14px,1.25vw,17px);
+    line-height: 1.75;
+    color: var(--sf-muted);
+    margin-bottom: 28px;
+}
+
+.storefront-home .hero__button-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: 100%;
+}
+
+.storefront-home .hero__button-catalog,.storefront-home .hero__button-location {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border-radius: 12px;
+    padding: 15px 18px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    min-height: 48px;
+}
+
+.storefront-home .hero__button-catalog {
+    background: var(--sf-red-dark);
+    color: #fff;
+}
+
+.storefront-home .hero__button-location {
+    background: #fff;
+    color: var(--sf-ink);
+    border: 1px solid #f0dfd9;
+}
+
+.storefront-home .hero__button-catalog:hover,.storefront-cart:hover,.catalog .product__button:hover,.storefront-login .login__check-button:hover:not(:disabled) {
+    background: #a61c25;
+}
+
+.storefront-hero__visual {
+    position: relative;
+    height: 100%;
+    min-height: 350px;
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+    isolation: isolate;
+    overflow: hidden;
+}
+
+.storefront-hero__halo {
+    position: absolute;
+    width: 80%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    z-index: -1;
+}
+
+.storefront-home .hero__image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: 550px;
+    object-fit: contain;
+    padding: 20px;
+}
+
+.storefront-home__guide {
+    margin-top: 42px;
+}
+
+.storefront-home__guide-heading span {
+    color: var(--sf-red-dark);
+    letter-spacing: 1.3px;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.storefront-home__guide-heading h2 {
+    font-size: clamp(21px,2.4vw,32px);
+    letter-spacing: -.03em;
+    margin: 8px 0 20px;
+}
+
+.storefront-home__steps {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 14px;
+}
+
+.storefront-home__step {
+    display: flex;
+    gap: 15px;
+    background: #fff;
+    border: 1px solid var(--sf-line);
+    border-radius: 16px;
+    padding: 22px;
+    min-width: 0;
+}
+
+.storefront-home__step-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    background: #fff0ef;
+    color: var(--sf-red-dark);
+    border-radius: 13px;
+    flex: 0 0 44px;
+    font-size: 20px;
+}
+
+.storefront-home__step small {
+    color: var(--sf-muted);
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.storefront-home__step h3 {
+    font-size: 15px;
+    margin: 4px 0 6px;
+}
+
+.storefront-home__step p {
+    font-size: 12px;
+    color: var(--sf-muted);
+    line-height: 1.7;
+}

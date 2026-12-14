@@ -2,6 +2,12 @@
 import { useEffect, useState } from "react"
 
 import {
+
+    getPixExitDestination
+
+} from "../../../utils/pixCheckoutNavigation.mjs"
+
+import {
     IoCopyOutline,
     IoTimeOutline,
     IoShieldCheckmarkOutline,
@@ -27,6 +33,9 @@ export default function PixPayment({
     const [now, setNow] = useState(Date.now())
 
     const payment = checkout.payment || {}
+
+    const exitDestination =
+        getPixExitDestination(checkout)
 
     // =====================================
     // SITUAÇÃO DO PEDIDO
@@ -211,7 +220,9 @@ export default function PixPayment({
 
     return (
 
-        <section className="pix-payment">
+        <section className="pix-payment pix-payment--compact">
+
+            <div className="pix-payment__heading">
 
             <Icon
                 className={
@@ -228,6 +239,8 @@ export default function PixPayment({
             <strong className="pix-payment__amount">
                 {formattedAmount}
             </strong>
+
+            </div>
 
             {/* FRETE EM ANÁLISE */}
 
@@ -391,6 +404,8 @@ export default function PixPayment({
                         o Pix Copia e Cola.
                     </p>
 
+                    <div className="pix-payment__methods">
+
                     {payment.qrCodeBase64 && (
 
                         <img
@@ -414,11 +429,14 @@ export default function PixPayment({
                             Pix Copia e Cola
                         </label>
 
-                        <textarea
+                        <input
+                            type="text"
                             id="pix-copy-code"
                             className="pix-payment__code"
                             value={payment.qrCode}
                             readOnly
+                            spellCheck={false}
+                            autoComplete="off"
                             onFocus={
                                 event => event.target.select()
                             }
@@ -464,6 +482,8 @@ export default function PixPayment({
 
                     </div>
 
+                    </div>
+
                     <div
                         className="pix-payment__status"
                         role="status"
@@ -500,6 +520,8 @@ export default function PixPayment({
 
             )}
 
+            <div className="pix-payment__actions">
+
             {/* CONSULTAR PAGAMENTO */}
 
             {((!completed && !cancelled) || needsReview) && (
@@ -534,9 +556,11 @@ export default function PixPayment({
 
             )}
 
+            </div>
+
             {/* INICIAR NOVA COMPRA */}
 
-            {(completed || cancelled) && !needsReview && (
+            {exitDestination && (
 
                 <>
 
@@ -546,19 +570,32 @@ export default function PixPayment({
                         onClick={onStartNewCheckout}
                         disabled={refreshing}
                     >
-                        Iniciar nova compra
+                        {
+
+                            approved
+
+                                ? "Ir para meus pedidos"
+
+                                : "Iniciar nova compra"
+                        }
                     </button>
 
                     <p className="pix-payment__description">
-                        Confira os produtos do carrinho
-                        antes de realizar uma nova compra.
+                        {
+
+                            approved
+
+                                ? "Acompanhe a situação do seu pedido pela sua conta."
+
+                                : "Você será redirecionado para a página inicial."
+                        }
                     </p>
 
                 </>
 
             )}
 
-            {!completed && !cancelled && (
+            {!exitDestination && (
 
                 <p className="pix-payment__description">
                     Fechar esta janela não cancela

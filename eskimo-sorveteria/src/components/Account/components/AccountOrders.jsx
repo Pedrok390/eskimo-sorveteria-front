@@ -1,142 +1,19 @@
-
+import { useCallback, useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 
-const statusLabels = {
+import AccountOrderDetails, {
 
-    pending: "Pendente",
+    formatDate,
 
-    confirmed: "Confirmado",
+    formatPrice,
 
-    preparing: "Em preparação",
+    getStage,
 
-    out_for_delivery: "Saiu para entrega",
+    getStatusClass,
 
-    completed: "Concluído",
+    trackingLabels
 
-    cancelled: "Cancelado"
-
-}
-
-const paymentStatusLabels = {
-
-    unpaid: "Aguardando pagamento",
-
-    partially_paid: "Pagamento parcial",
-
-    paid: "Pagamento aprovado",
-
-    partially_refunded: "Parcialmente estornado",
-
-    refunded: "Estornado",
-
-    needs_review: "Pagamento em análise"
-
-}
-
-function formatPrice(value) {
-
-    return Number(value).toLocaleString(
-
-        "pt-BR",
-
-        {
-            style: "currency",
-            currency: "BRL"
-        }
-
-    )
-}
-
-function formatDate(value) {
-
-    return new Date(value).toLocaleString(
-
-        "pt-BR",
-
-        {
-
-            day: "2-digit",
-
-            month: "2-digit",
-
-            year: "numeric",
-
-            hour: "2-digit",
-
-            minute: "2-digit"
-
-        }
-
-    )
-}
-
-function getOrderDescription(order) {
-
-    if (order.paymentStatus === "needs_review") {
-
-        return "Estamos verificando o pagamento. " +
-            "Não realize outro pagamento."
-    }
-
-    if (order.deliveryStatus === "quote_review") {
-
-        return "As informações da entrega estão sendo verificadas."
-    }
-
-    if (order.status === "cancelled") {
-
-        return "Este pedido foi cancelado."
-    }
-
-    if (
-        order.paymentStatus === "refunded" ||
-        order.paymentStatus === "partially_refunded"
-    ) {
-
-        return "O pagamento possui um estorno registrado."
-    }
-
-    if (
-
-        order.paymentStatus === "paid" &&
-
-        order.status === "pending"
-
-    ) {
-
-        return "Pagamento recebido. " +
-            "Estamos finalizando seu pedido."
-    }
-
-    if (order.paymentStatus === "unpaid") {
-
-        return "Consulte a situação do pagamento no checkout."
-    }
-
-    switch (order.status) {
-
-        case "confirmed":
-
-            return "Seu pedido foi confirmado."
-
-        case "preparing":
-
-            return "Estamos preparando seus produtos."
-
-        case "out_for_delivery":
-
-            return "Seu pedido está a caminho."
-
-        case "completed":
-
-            return "Seu pedido foi concluído."
-
-        default:
-
-            return null
-
-    }
-}
+} from "./AccountOrderDetails"
 
 export default function AccountOrders({
 
@@ -148,37 +25,73 @@ export default function AccountOrders({
 
 }) {
 
+    const [selectedId, setSelectedId] =
+        useState(null)
+
+    const selectedOrder = orders.find(
+
+        order => order._id === selectedId
+    )
+
+    const closeDetails = useCallback(() => {
+
+        setSelectedId(null)
+
+    }, [])
+
+    useEffect(() => {
+
+        if (selectedId && !selectedOrder) {
+
+            setSelectedId(null)
+        }
+
+    }, [selectedId, selectedOrder])
+
     return (
 
         <main className="account-page">
 
-            <h1 className="account-page__title">
+            <div className="account-orders__heading">
 
-                Meus pedidos
+                <h1 className="account-page__title">
 
-            </h1>
+                    Meus pedidos
 
-            {loading && (
+                </h1>
+
+                <p>
+
+                    Consulte seus pedidos e acompanhe
+
+                    suas entregas.
+
+                </p>
+
+            </div>
+
+            {loading && orders.length === 0 && (
 
                 <p role="status">
 
                     Carregando pedidos...
 
                 </p>
-
             )}
 
             {error && (
 
                 <p
+
                     className="account-page__error"
-                    role="alert"
+
+                    role="status"
+
                 >
 
                     {error}
 
                 </p>
-
             )}
 
             {!loading && !error && orders.length === 0 && (
@@ -198,163 +111,167 @@ export default function AccountOrders({
                     </Link>
 
                 </div>
-
             )}
 
-            {!loading && !error && orders.map(order => {
+            <div className="account-orders">
 
-                const isV2 =
-                    order.paymentSchemaVersion === 2
+                {orders.map(order => {
 
-                const description =
-                    getOrderDescription(order)
+                    const stage = getStage(order)
 
-                return (
+                    return (
 
-                    <div
+                        <article
 
-                        className="account-page__card"
+                            className="account-order-card"
 
-                        key={order._id}
+                            key={order._id}
 
-                    >
+                        >
 
-                        <h2>
+                            <div className="account-order-card__header">
 
-                            Pedido #{
-                                order._id.slice(-6).toUpperCase()
-                            }
+                                <div>
 
-                        </h2>
+                                    <h2>
 
-                        {order.paymentEnvironment === "test" && (
+                                        Pedido #{
 
-                            <p>
+                                            order._id
 
-                                Pedido de teste
+                                                .slice(-6)
 
-                            </p>
+                                                .toUpperCase()
+                                        }
 
-                        )}
+                                    </h2>
 
-                        <p>
+                                    <p>
 
-                            <strong>Data: </strong>
+                                        {formatDate(
+                                            order.createdAt
+                                        )}
 
-                            {formatDate(order.createdAt)}
+                                    </p>
 
-                        </p>
+                                    {order.paymentEnvironment ===
+                                        "test" && (
 
-                        <p>
-
-                            <strong>Status do pedido: </strong>
-
-                            {
-                                statusLabels[order.status] ||
-                                order.status
-                            }
-
-                        </p>
-
-                        {isV2 && order.paymentStatus && (
-
-                            <p>
-
-                                <strong>Pagamento: </strong>
-
-                                {
-                                    paymentStatusLabels[
-                                        order.paymentStatus
-                                    ] ||
-                                    order.paymentStatus
-                                }
-
-                            </p>
-
-                        )}
-
-                        {order.paidAt && (
-
-                            <p>
-
-                                <strong>Pago em: </strong>
-
-                                {formatDate(order.paidAt)}
-
-                            </p>
-
-                        )}
-
-                        {description && (
-
-                            <p>
-
-                                {description}
-
-                            </p>
-
-                        )}
-
-                        <h3>
-
-                            Produtos
-
-                        </h3>
-
-                        <ul>
-
-                            {(order.items || []).map((item, index) => (
-
-                                <li key={item._id || index}>
-
-                                    {item.quantity}x {item.name}
-
-                                    {item.subtotal !== undefined && (
-
-                                        <span>
-
-                                            {" — "}
-
-                                            {formatPrice(item.subtotal)}
-
-                                        </span>
+                                        <small>Pedido de teste</small>
 
                                     )}
 
-                                </li>
+                                </div>
 
-                            ))}
+                                <span
 
-                        </ul>
+                                    className={
 
-                        <p>
+                                        "account-order-badge " +
 
-                            <strong>
+                                        "account-order-badge--" +
 
-                                Total: {formatPrice(order.total)}
+                                        getStatusClass(stage)
+                                    }
 
-                            </strong>
+                                >
 
-                        </p>
+                                    {trackingLabels[stage] ||
 
-                        {isV2 &&
+                                        "Situação indisponível"}
 
-                            order.paymentStatus === "unpaid" &&
+                                </span>
 
-                            order.status === "pending" && (
+                            </div>
 
-                                <Link to="/checkout">
+                            <ul className="account-order-products">
 
-                                    Abrir checkout
+                                {(order.items || []).map(
 
-                                </Link>
+                                    (item, index) => (
 
-                            )}
+                                        <li key={item._id || index}>
 
-                    </div>
+                                            <span>
 
-                )
-            })}
+                                                {item.quantity}x {item.name}
+
+                                            </span>
+
+                                            <span>
+
+                                                {formatPrice(
+                                                    item.subtotal
+                                                )}
+
+                                            </span>
+
+                                        </li>
+                                    )
+                                )}
+
+                            </ul>
+
+                            <div className="account-order-card__footer">
+
+                                <div>
+
+                                    <small>Total do pedido</small>
+
+                                    <strong>
+
+                                        {formatPrice(order.total)}
+
+                                    </strong>
+
+                                </div>
+
+                                <button
+
+                                    type="button"
+
+                                    className="account-order-button"
+
+                                    aria-label={
+
+                                        "Ver detalhes do pedido " +
+
+                                        order._id.slice(-6).toUpperCase()
+                                    }
+
+                                    onClick={() =>
+
+                                        setSelectedId(order._id)
+                                    }
+
+                                >
+
+                                    Ver detalhes
+
+                                </button>
+
+                            </div>
+
+                        </article>
+                    )
+                })}
+
+            </div>
+
+            {selectedOrder && (
+
+                <AccountOrderDetails
+
+                    key={selectedOrder._id}
+
+                    order={selectedOrder}
+
+                    onClose={closeDetails}
+
+                    stale={Boolean(error)}
+
+                />
+            )}
 
         </main>
     )

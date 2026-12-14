@@ -1,32 +1,88 @@
-.sidebar{
-    background-color: rgba(0,0,0,0.5);
+.sidebar {
+    --sidebar-ink: var(--sf-ink, #19152d);
+    --sidebar-muted: var(--sf-muted, #686779);
+    --sidebar-line: var(--sf-line, #e8e5e7);
+    --sidebar-red: var(--sf-red-dark, #be232b);
+
+    position: fixed;
+    inset: 0;
+    z-index: 4;
+    display: flex;
+    align-items: stretch;
+    justify-content: flex-end;
     width: 100%;
     height: 100%;
-    position: fixed;
-    top: 0;
-    left: 0;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    z-index: 3;
+    background-color: rgba(25, 21, 45, 0.42);
+    backdrop-filter: blur(3px);
+    overscroll-behavior: contain;
+    animation: sidebar-overlay 180ms ease both;
 }
-.sidebar__container{
-    height: 100%;
-    width: 550px;
-    background-color: white;
-    padding: 30px 40px;
+
+.sidebar__container {
+    position: relative;
     display: flex;
     flex-direction: column;
-    animation-name: sidebar;
-    animation-duration: 0.6s;
-    animation-iteration-count: 1;
-    position: relative;
+    width: min(100%, 520px);
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    box-sizing: border-box;
+    background-color: #fbfaf9;
+    color: var(--sidebar-ink);
+    border-radius: 24px 0 0 24px;
+    box-shadow: -12px 0 48px rgba(25, 21, 45, 0.14);
+    animation: sidebar 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-@keyframes sidebar{
-    from{
+
+.sidebar__container--account {
+    width: min(100%, 420px);
+    background-color: #ffffff;
+}
+
+.sidebar__container button {
+    font-family: inherit;
+}
+
+.sidebar__container button:focus-visible,
+.sidebar__container a:focus-visible {
+    outline: 2px solid var(--sidebar-red);
+    outline-offset: 2px;
+}
+
+@keyframes sidebar {
+    from {
         transform: translateX(100%);
     }
-    to{
-        transform: 0;
+
+    to {
+        transform: translateX(0);
+    }
+}
+
+@keyframes sidebar-overlay {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@media screen and (max-width: 600px) {
+    .sidebar__container,
+    .sidebar__container--account {
+        width: 100%;
+        max-width: 100%;
+        border-radius: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar,
+    .sidebar__container {
+        animation: none;
     }
 }

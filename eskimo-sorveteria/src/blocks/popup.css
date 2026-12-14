@@ -1,154 +1,648 @@
-.popup{
-    background-color: rgba(0,0,0,0.5);
-    width: 100%;
-    height: 100%;
+/* =====================================
+   ESTRUTURA DO POPUP
+   ===================================== */
+
+.popup {
+    --popup-ink: var(--sf-ink, #19152d);
+    --popup-muted: var(--sf-muted, #686779);
+    --popup-red: var(--sf-red-dark, #be232b);
+    --popup-line: var(--sf-line, #e8e5e7);
     position: fixed;
+    inset: 0;
+    z-index: 5;
     display: flex;
     align-items: center;
     justify-content: center;
-    top: 0;
-    left: 0;
-    z-index: 2;
+    width: 100%;
+    height: 100%;
+    padding: 24px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background-color: rgba(25, 21, 45, 0.48);
+    backdrop-filter: blur(4px);
+    box-sizing: border-box;
+    animation: popup-overlay-appear 180ms ease both;
 }
-.popup__container{
+
+.popup__container {
     position: relative;
-    border-radius: 32px;
-    background-color: white;
-    max-width: 1200px;
-    padding: 32px;
+    width: max-content;
+    max-width: min(100%, 1080px);
+    height: auto;
+    max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px);
+    padding: var(--popup-padding);
+    margin: auto;
+    overflow: auto;
+    background-color: #ffffff;
+    border: 1px solid var(--popup-line);
+    border-radius: 24px;
+    box-shadow: 0 24px 80px rgba(25, 21, 45, 0.20);
+    color: var(--popup-ink);
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: #d8d3d3 transparent;
+    animation: popup-appear 220ms ease both;
+    --popup-padding: 24px;
 }
-.popup__title{
-    margin-bottom: 16px;
+
+.popup__title {
+    padding-right: 52px;
+    margin: 0 0 20px;
+    color: var(--popup-ink);
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    min-height: 38px;
 }
-.popup__close{
-    color: white;
-    font-weight: 500;
+
+.popup__container button,
+.popup__container input {
+    font-family: inherit;
+}
+
+.popup__container button:focus-visible,
+.popup__container a:focus-visible,
+.popup__container input:focus-visible {
+    outline: 2px solid var(--popup-red);
+    outline-offset: 3px;
+}
+
+/* =====================================
+   BOTAO FECHAR
+   ===================================== */
+
+.popup__close {
     position: absolute;
-    top: 0;
-    right: 0;
-    font-size: 32px;
-    transform: translate(30px, -30px);
-}
-.product-card{
-    display: grid;
-    grid-template-areas: 
-        "image info" 
-        "image add"
-}
-.product-card__image-container{
-    grid-area: image;
-    width: 500px;
-    height: 400px;
+    top: var(--popup-padding);
+    right: var(--popup-padding);
+    z-index: 3;
     display: flex;
+    align-items: center;
     justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    transform: none;
+    background-color: #f5f3f3;
+    border: 1px solid var(--popup-line);
+    border-radius: 10px;
+    color: var(--popup-ink);
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1;
+    transition: background-color 160ms ease;
 }
-.product-card__info{
-     grid-area: info;
+
+.popup__close:hover {
+    background-color: #eae6e6;
+}
+
+/* =====================================
+   POPUP DO PRODUTO
+   ===================================== */
+
+.product-card {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr)
+        minmax(0, 1.15fr);
+    grid-template-areas:
+        "image info"
+        "image add";
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 16px 28px;
+    width: 100%;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+/* =====================================
+   IMAGEM DO PRODUTO
+   ===================================== */
+
+.product-card__image-container {
+    grid-area: image;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    height: 340px;
+    padding: 24px;
+    overflow: hidden;
+    background-color: #f8f6f5;
+    border: 1px solid #f0eded;
+    border-radius: 18px;
+    box-sizing: border-box;
+}
+
+.product-card__image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    margin: 0;
+    object-fit: contain;
+    object-position: center;
+}
+
+/* =====================================
+   INFORMACOES DO PRODUTO
+   ===================================== */
+
+.product-card__info {
+    grid-area: info;
     position: relative;
-    text-align: justify;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    width: fit-content;
-}
-.product-card__image{
+    justify-content: flex-start;
+    gap: 16px;
     width: 100%;
-    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+    scrollbar-width: thin;
+    scrollbar-color: #d8d3d3 transparent;
+}
+
+.product-card__title {
+    margin: 0;
+    color: var(--popup-ink);
+    font-size: 28px;
+    font-weight: 750;
+    line-height: 1.3;
+    letter-spacing: -0.7px;
+    padding-right: 48px;
+    min-height: 38px;
+}
+
+.product-card__description {
+    margin: 0;
+    color: var(--popup-ink);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.65;
+    text-transform: none;
+}
+
+.product-card__ingredients {
+    margin: 0;
+    color: var(--popup-muted);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.85;
+    text-align: left;
+}
+
+/* =====================================
+   INFORMACOES SOBRE ALERGENICOS
+   ===================================== */
+
+.product-card__allergy {
+    padding: 14px 16px;
+    margin: 0;
+    background-color: #fff8eb;
+    border: 1px solid #f0dfbd;
+    border-left: 3px solid #c58b32;
+    border-radius: 10px;
+    color: #79501e;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.75;
+    text-align: left;
+    text-transform: none;
+    overflow-wrap: anywhere;
+}
+
+/* =====================================
+   ACOES DO PRODUTO
+   ===================================== */
+
+.product-card__container {
+    grid-area: add;
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    min-width: 0;
+    padding: 20px 0 0;
+    margin: 0;
+    background-color: #ffffff;
+    border-top: 1px solid var(--popup-line);
+    box-sizing: border-box;
+}
+
+/* =====================================
+   SELETOR DE QUANTIDADE
+   ===================================== */
+
+.product-card__selector {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    width: fit-content;
+    padding: 3px;
+    background-color: #ffffff;
+    border: 1px solid var(--popup-line);
+    border-radius: 11px;
+}
+
+.product-card__change {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    background-color: #fceeee;
+    border-radius: 8px;
+    color: var(--popup-red);
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1;
+    transition: background-color 160ms ease;
+}
+
+.product-card--minus,
+.product-card--plus {
+    background-color: #fceeee;
+    border-radius: 8px;
+    color: var(--popup-red);
+}
+
+.product-card__change:hover:not(:disabled) {
+    background-color: #f7d7d9;
+}
+
+.product-card__change:disabled {
+    background-color: #f3f2f2;
+    color: #aaa5a9;
+    cursor: not-allowed;
+}
+
+.product-card__quantity {
+    min-width: 36px;
+    padding: 0 10px;
+    margin: 0;
+    color: var(--popup-ink);
+    font-size: 16px;
+    font-weight: 650;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+/* =====================================
+   BOTAO ADICIONAR AO CARRINHO
+   ===================================== */
+
+.product-card__button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    gap: 10px;
+    width: auto;
+    min-width: 0;
+    min-height: 48px;
+    padding: 12px 16px;
+    margin: 0;
+    background-color: var(--popup-red);
+    border-radius: 11px;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.5;
+    text-align: center;
+    transition: background-color 160ms ease;
+}
+
+.product-card__button:hover:not(:disabled) {
+    background-color: #a61c25;
+}
+
+.product-card__button:disabled {
+    background-color: #dedadb;
+    color: #797479;
+    cursor: not-allowed;
+}
+
+.product-card__button-icon {
+    display: block;
+    flex-shrink: 0;
+    width: 23px;
+    height: 23px;
     object-fit: contain;
 }
-.product-card__title{
-    font-size: 36px;
-    color: #ED3136;
-    margin-bottom: 16px;
-}
-.product-card__description{
-    font-weight: 600;
-    text-transform: uppercase;
-    margin-bottom: 16px;
-}
-.product-card__ingredients{
-    margin-bottom: 16px;
-}
-.product-card__allergy{
-    font-weight: 600;
-    text-transform: uppercase;
-    margin-bottom: 64px;
-}
-.product-card__container{
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-     grid-area: add;
-}
-.product-card__button{
-    display: flex;
-    align-items: center;
-    background-color: #ED3136;
-    justify-content: center;
-    color: white;
-    padding: 10px 24px;
-    margin-top: 20px;
-    border-radius: 50px;
-    font-size: 16px;
-    gap: 8px;
-}
-.product-card__button-icon{
-    width: 40px;
-}
-.product-card__selector{
-    display: flex;
-    align-items: center;
-}
-.product-card__change{
-    padding: 10px;
-    color: white;
-    font-size: 16px;
-}
-.product-card--minus{
-    background-color: #ed3136;
-    border-radius: 50px 0 0 50px;
-}
-.product-card--plus{
-    background-color: #ed3136;
-    border-radius: 0 50px 50px 0;
-}
-.product-card__quantity{
-    padding: 10px 20px;
+
+/* =====================================
+   DISPONIBILIDADE DO PRODUTO
+   ===================================== */
+
+.product-card__stock {
+    width: 100%;
+    padding: 10px 12px;
+    margin: 0;
+    background-color: #fff0f0;
+    border: 1px solid #f1d7d9;
+    border-radius: 9px;
+    color: #a61c25;
+    font-size: 12px;
     font-weight: 500;
-    font-size: 18px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    grid-column: 2;
+    grid-row: 3;
 }
-@media screen and (max-width: 1280px) {
-    .popup__close{
-        transform: translate(-24px, -64px);
+
+/* =====================================
+   COMPATIBILIDADE COM OUTROS POPUPS
+   ===================================== */
+
+.popup__container > .address-search,
+.popup__container > .account-address-form {
+    max-width: 100%;
+    min-width: 0;
+}
+
+.popup__container .address-search__input {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+/* =====================================
+   ANIMACOES
+   ===================================== */
+
+@keyframes popup-overlay-appear {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
     }
 }
-@media screen and (max-width: 1024px) {
-    .product-card__image-container{
-        width: 300px;
+
+@keyframes popup-appear {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
     }
 }
-@media screen and (max-width: 980px) {
-    .popup__close{
-        transform: translate(30px, -30px);
+
+/* =====================================
+   DESKTOP - ROLAGEM DAS INFORMACOES
+   ===================================== */
+
+@media screen and (min-width: 901px) and (min-height: 600px) {
+    .product-card {
+        grid-template-rows: minmax(0, 1fr) auto;
+        max-height: calc(100vh - 100px);
+        max-height: calc(100dvh - 100px);
     }
-    .popup__container{
-        width: 80%;
-        height: 90%;
-    }
-    .product-card{
-        display: flex;
-        flex-direction: column;
+
+    .product-card__info {
+        max-height: 100%;
+        padding-right: 8px;
         overflow-y: auto;
-        height: 90%;
+        overscroll-behavior: contain;
     }
-    .product-card__image-container{
+
+    .product-card__image-container {
+        max-height: calc(100vh - 180px);
+        max-height: calc(100dvh - 180px);
+    }
+}
+
+/* =====================================
+   TABLETS
+   ===================================== */
+
+@media screen and (max-width: 1100px) {
+    .product-card {
+        grid-template-columns: minmax(0, 0.75fr)
+            minmax(0, 1.25fr);
+        gap: 16px 22px;
+    }
+
+    .product-card__image-container {
+        height: 300px;
+        padding: 18px;
+    }
+
+    .product-card__title {
+        font-size: 26px;
+    }
+}
+
+@media screen and (max-width: 900px) {
+    .popup {
+        padding: 20px;
+    }
+
+    .popup__container {
+        max-width: 100%;
+        max-height: calc(100vh - 40px);
+        max-height: calc(100dvh - 40px);
+        border-radius: 20px;
+        --popup-padding: 20px;
+    }
+
+    .product-card {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+        "image"
+        "info"
+        "add";
+        grid-template-rows: auto auto auto;
+        gap: 20px;
         width: 100%;
     }
-    .product-card__container{
-        position: absolute;
-        bottom: 0;
-        left:0 ;
-        width: 100%;
-        padding: 32px;
+
+    .product-card__image-container {
+        height: 240px;
+        padding: 20px;
     }
+
+    .product-card__info {
+        gap: 14px;
+        overflow: visible;
+    }
+
+    .product-card__container {
+        padding-top: 16px;
+    }
+
+    .popup__container:has(> .product-card) {
+        width: min(100%, 600px);
+    }
+
+    .product-card__title {
+        min-height: 0;
+        padding-right: 0;
+    }
+
+    .product-card__stock {
+        grid-column: 1;
+        grid-row: 4;
+    }
+}
+
+/* =====================================
+   CELULARES
+   ===================================== */
+
+@media screen and (max-width: 600px) {
+    .popup {
+        padding: 12px;
+    }
+
+    .popup__container {
+        width: 100%;
+        max-width: 100%;
+        max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
+        border-radius: 18px;
+        --popup-padding: 16px;
+    }
+
+    .popup__close {
+        width: 36px;
+        height: 36px;
+    }
+
+    .popup__title {
+        font-size: 21px;
+    }
+
+    .product-card {
+        width: 100%;
+        gap: 16px;
+    }
+
+    .product-card__image-container {
+        height: 210px;
+        padding: 14px;
+        border-radius: 12px;
+    }
+
+    .product-card__title {
+        font-size: 23px;
+        letter-spacing: -0.4px;
+    }
+
+    .product-card__description {
+        font-size: 13px;
+    }
+
+    .product-card__ingredients {
+        font-size: 13px;
+        line-height: 1.75;
+    }
+
+    .product-card__allergy {
+        padding: 12px;
+        font-size: 12px;
+    }
+
+    .product-card__container {
+        gap: 10px;
+        padding-top: 16px;
+    }
+
+    .product-card__change {
+        width: 32px;
+        height: 34px;
+        font-size: 18px;
+    }
+
+    .product-card__quantity {
+        min-width: 30px;
+        padding: 0 6px;
+        font-size: 14px;
+    }
+
+    .product-card__button {
+        min-height: 46px;
+        padding: 10px 8px;
+        font-size: 12px;
+        gap: 6px;
+    }
+
+    .product-card__button-icon {
+        width: 18px;
+        height: 18px;
+    }
+}
+
+/* =====================================
+   CELULARES COM TELA PEQUENA
+   ===================================== */
+
+@media screen and (max-width: 360px) {
+    .popup {
+        padding: 8px;
+    }
+
+    .popup__container {
+        max-height: calc(100vh - 16px);
+        max-height: calc(100dvh - 16px);
+        --popup-padding: 12px;
+    }
+
+    .product-card__image-container {
+        height: 180px;
+    }
+
+    .product-card__container {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .product-card__selector {
+        align-self: center;
+    }
+
+    .product-card__button {
+        width: 100%;
+        font-size: 13px;
+    }
+}
+
+/* =====================================
+   ACESSIBILIDADE
+   ===================================== */
+
+@media (prefers-reduced-motion: reduce) {
+    .popup,
+    .popup__container {
+        animation: none;
+    }
+
+    .popup__close,
+    .product-card__change,
+    .product-card__button {
+        transition: none;
+    }
+}
+
+.popup__container:has(> .product-card) {
+    width: min(100%, 970px);
 }

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react"
 import AddressSearchPopup from "./AddressSearchPopup"
 import Popup from "../../Catalog/components/Popup/Popup"
@@ -160,11 +159,12 @@ export default function AccountAddressForm(props) {
         onSave(form)
     }
 
-    
+
   return (
       <>
           {selected && !isSearchOpen && (
               <Popup
+                  canClose={!loading}
                   onClose={() => {
                       if (!loading) {
                           onCancel()
@@ -285,7 +285,7 @@ export default function AccountAddressForm(props) {
                                               : "Salvar endereço"}
                                   </button>
 
-                                  
+
 
                               </div>
 

@@ -1,20 +1,16 @@
+import { createInitialRequestDelay } from "../utils/requestCoalescing.mjs";
+import { CATALOG_REFRESH_MS, createVisibleScheduler } from "../utils/requestEfficiency.mjs"
 
-import { useState, useEffect, useCallback } from "react"
+
+import { useState, useEffect, useCallback, lazy, Suspense } from "react"
 import { Route, Routes, useLocation, Navigate } from "react-router-dom"
 
 import Header from "./Header/Header"
 import Main from "./Main/Main"
-import About from "./About/About"
 import Footer from "./Footer/Footer"
-import Catalog from "./Catalog/Catalog"
-import Login from "./Login/Login"
-import Checkout from "./Checkout/Checkout"
 
 import Account from "./Account/components/Account"
 import AccountRoute from "./Account/components/AccountRoute"
-import AccountData from "./Account/components/AccountData"
-import AccountAddresses from "./Account/components/AccountAddresses"
-import AccountOrders from "./Account/components/AccountOrders"
 
 import CurrentCartContext from "../contexts/CurrentCartContext"
 import api from "../utils/api"
@@ -24,6 +20,18 @@ import useOnlineStoreStatus from
 
 import OnlineStoreStatus from
     "./OnlineStoreStatus/OnlineStoreStatus"
+
+const Catalog = lazy(() => import("./Catalog/Catalog"))
+
+const Login = lazy(() => import("./Login/Login"))
+
+const Checkout = lazy(() => import("./Checkout/Checkout"))
+
+const AccountData = lazy(() => import("./Account/components/AccountData"))
+
+const AccountAddresses = lazy(() => import("./Account/components/AccountAddresses"))
+
+const AccountOrders = lazy(() => import("./Account/components/AccountOrders"))
 
 const storeId = import.meta.env.VITE_STORE_ID
 const cartStorageKey = `cart-v2:${storeId}`
@@ -197,57 +205,73 @@ function App() {
 
     useEffect(() => {
 
-        let active = true
-        let timeout
-
-        function loadProducts() {
-
-            api.getStoreCatalog(storeId)
-                .then(data => {
-
-                    if (!active) return
-
-                    setProducts(data)
-                    setProductsError("")
-                })
-                .catch(err => {
-
-                    if (active) {
-                        setProductsError(err.message)
-                    }
-                })
-                .finally(() => {
-
-                    if (active) {
-
-                        setProductsLoading(false)
-
-                        timeout = setTimeout(
-                            loadProducts,
-                            60000
-                        )
-                    }
-                })
-        }
-
         if (!storeId) {
 
-            setProductsError("Loja não configurada")
+            setProductsError("Loja n\u00e3o configurada")
+
             setProductsLoading(false)
 
             return
         }
 
-        loadProducts()
+        let active = true
+
+        let running = false
+
+        const scheduler = createVisibleScheduler()
+
+        async function loadProducts() {
+
+            if (!active || running) return
+
+            running = true
+
+            try {
+
+                const data =
+                    await api.getStoreCatalog(storeId)
+
+                if (!active) return
+
+                setProducts(data)
+
+                setProductsError("")
+
+            } catch (error) {
+
+                if (active) {
+
+                    setProductsError(error.message)
+                }
+
+            } finally {
+
+                running = false
+
+                if (active) {
+
+                    setProductsLoading(false)
+
+                    scheduler.schedule(
+
+                        loadProducts,
+
+                        CATALOG_REFRESH_MS
+                    )
+                }
+            }
+        }
+
+        scheduler.schedule(loadProducts, 0)
 
         return () => {
 
             active = false
 
-            clearTimeout(timeout)
+            scheduler.dispose()
         }
 
-    }, [])
+    }, [storeId])
 
     // =====================================
     // SALVAR CARRINHO
@@ -267,6 +291,9 @@ function App() {
     // =====================================
 
     useEffect(() => {
+
+        const cartRequestDelay = createInitialRequestDelay(350);
+
 
         if (cart.length === 0) {
 
@@ -292,7 +319,7 @@ function App() {
         setCartError("")
         setCartCalculation(null)
 
-        api.calculateCart(storeId, cart)
+        cartRequestDelay.run(() => api.calculateCart(storeId, cart))
             .then(result => {
 
                 if (active) {
@@ -313,6 +340,8 @@ function App() {
             })
 
         return () => {
+            cartRequestDelay.cancel();
+
             active = false
         }
 
@@ -390,15 +419,19 @@ function App() {
     }, [])
 
     // =====================================
-    // CARREGAR PEDIDOS DO CLIENTE
+    // CARREGAR E ATUALIZAR PEDIDOS DO CLIENTE
     // =====================================
 
     useEffect(() => {
 
         if (
+
             !isLoggedIn ||
+
             location.pathname !== "/minha-conta/pedidos"
+
         ) {
+
             return
         }
 
@@ -409,34 +442,181 @@ function App() {
 
         let cancelled = false
 
-        setOrdersLoading(true)
-        setOrdersError("")
+        let timer
 
-        api.getMyOrders(token)
-            .then(data => {
+        let controller
 
-                if (!cancelled) {
-                    setOrders(data)
-                }
-            })
-            .catch(err => {
+        function sessionIsCurrent() {
 
-                if (!cancelled) {
-                    setOrdersError(err.message)
-                }
-            })
-            .finally(() => {
+            return (
 
-                if (!cancelled) {
-                    setOrdersLoading(false)
-                }
-            })
+                !cancelled &&
 
-        return () => {
-            cancelled = true
+                localStorage.getItem("customerToken") === token
+            )
         }
 
-    }, [isLoggedIn, location.pathname])
+        setOrders([])
+
+        setOrdersLoading(true)
+
+        setOrdersError("")
+
+        async function loadOrders(initial = false) {
+
+            if (!sessionIsCurrent()) return
+
+            if (
+
+                !initial &&
+
+                document.visibilityState === "hidden"
+
+            ) {
+
+                timer = setTimeout(
+                    loadOrders,
+                    15000
+                )
+
+                return
+            }
+
+            controller = new AbortController()
+
+            const timeout = setTimeout(
+
+                () => controller.abort(),
+
+                20000
+            )
+
+            let retryDelay = 15000
+
+            try {
+
+                const data = await api.getMyOrders(
+
+                    token,
+
+                    {
+
+                        signal: controller.signal
+                    }
+                )
+
+                if (!sessionIsCurrent()) return
+
+                if (!Array.isArray(data)) {
+
+                    throw new Error(
+                        "Resposta de pedidos inválida."
+                    )
+                }
+
+                setOrders(data)
+
+                setOrdersError("")
+
+            } catch (error) {
+
+                if (!sessionIsCurrent()) return
+
+                if (
+
+                    error.status === 401 ||
+
+                    error.status === 403
+
+                ) {
+
+                    localStorage.removeItem(
+                        "customerToken"
+                    )
+
+                    setOrders([])
+
+                    setCurrentClient(null)
+
+                    setIsLoggedIn(false)
+
+                    setIsCheckingAuth(false)
+
+                    setOrdersError(
+                        "Sua sessão expirou."
+                    )
+
+                    setOrdersLoading(false)
+
+                    return
+                }
+
+                if (
+
+                    Number.isFinite(
+                        error.retryAfterSeconds
+                    ) &&
+
+                    error.retryAfterSeconds > 0
+
+                ) {
+
+                    retryDelay = Math.max(
+
+                        15000,
+
+                        error.retryAfterSeconds * 1000
+                    )
+                }
+
+                // Preservar o ultimo historico valido,
+                // sinalizando que esta desatualizado.
+
+                setOrdersError(
+
+                    "Não foi possível atualizar seus pedidos. " +
+
+                    "Tentaremos novamente automaticamente."
+                )
+
+            } finally {
+
+                clearTimeout(timeout)
+
+                if (sessionIsCurrent()) {
+
+                    setOrdersLoading(false)
+
+                    timer = setTimeout(
+
+                        loadOrders,
+
+                        retryDelay
+                    )
+                }
+            }
+        }
+
+        loadOrders(true)
+
+        return () => {
+
+            cancelled = true
+
+            clearTimeout(timer)
+
+            controller?.abort()
+        }
+
+    }, [
+
+        isLoggedIn,
+
+        location.pathname,
+
+        currentClient?._id
+
+    ])
 
     // =====================================
     // SIDEBAR E POPUP
@@ -612,6 +792,10 @@ function App() {
         return api.getCurrentClient(token)
             .then(client => {
 
+                setOrders([])
+
+                setOrdersError("")
+
                 localStorage.setItem(
                     "customerToken",
                     token
@@ -652,6 +836,29 @@ function App() {
     }
 
     function handleLogout() {
+
+        const token =
+            localStorage.getItem("customerToken")
+
+        // Solicitar revogacao no servidor
+        // antes de descartar o token local.
+
+        if (token) {
+
+            api.logoutCustomer(token)
+                .catch(error => {
+
+                    if (error.status !== 401) {
+
+                        console.warn(
+                            "Nao foi possivel confirmar o encerramento da sessao no servidor."
+                        )
+                    }
+                })
+        }
+
+        // O cliente deve conseguir sair
+        // mesmo sem conexao com a internet.
 
         localStorage.removeItem("customerToken")
 
@@ -970,141 +1177,149 @@ function App() {
                     />
                 )}
 
-                <Routes>
-
-                    <Route
-                        path="/"
-                        element={<Main />}
-                    />
-
-                    <Route
-                        path="/about"
-                        element={<About />}
-                    />
-
-                    <Route
-                        path="/catalog"
-                        element={
-
-                            <Catalog
-                                popup={popup}
-                                onOpenPopup={handleOpenPopup}
-                                onClosePopup={handleClosePopup}
-                                categories={categories}
-                                selectedCategories={selectedCategories}
-                                setSelectedCategories={setSelectedCategories}
-                            />
-
-                        }
-                    />
-
-                    <Route
-                        path="/sign"
-                        element={
-
-                            <Login
-                                handleCheckEmail={handleCheckEmail}
-                                handleRegister={handleRegister}
-                                handleSendEmail={handleSendEmail}
-                                handleVerifyCode={handleVerifyCode}
-                                handleLoginPassword={handleLoginPassword}
-                                popup={popup}
-                                onOpenPopup={handleOpenPopup}
-                                onClosePopup={handleClosePopup}
-                            />
-
-                        }
-                    />
-
-                    <Route
-                        path="/minha-conta"
-                        element={<AccountRoute />}
-                    >
+                <Suspense
+                    fallback={
+                        <main className="storefront-route-loading" role="status">
+                            Carregando...
+                        </main>
+                    }
+                >
+                    <Routes>
 
                         <Route
+                            path="/"
+                            element={<Main />}
+                        />
+
+                        <Route
+                            path="/about"
+                            element={<Navigate to="/" replace />}
+                        />
+
+                        <Route
+                            path="/catalog"
                             element={
-                                <Account onLogout={handleLogout} />
+
+                                <Catalog
+                                    popup={popup}
+                                    onOpenPopup={handleOpenPopup}
+                                    onClosePopup={handleClosePopup}
+                                    categories={categories}
+                                    selectedCategories={selectedCategories}
+                                    setSelectedCategories={setSelectedCategories}
+                                />
+
                             }
+                        />
+
+                        <Route
+                            path="/sign"
+                            element={
+
+                                <Login
+                                    handleCheckEmail={handleCheckEmail}
+                                    handleRegister={handleRegister}
+                                    handleSendEmail={handleSendEmail}
+                                    handleVerifyCode={handleVerifyCode}
+                                    handleLoginPassword={handleLoginPassword}
+                                    popup={popup}
+                                    onOpenPopup={handleOpenPopup}
+                                    onClosePopup={handleClosePopup}
+                                />
+
+                            }
+                        />
+
+                        <Route
+                            path="/minha-conta"
+                            element={<AccountRoute />}
                         >
 
                             <Route
-                                index
                                 element={
-                                    <Navigate
-                                        to="dados"
-                                        replace
-                                    />
+                                    <Account onLogout={handleLogout} />
                                 }
-                            />
+                            >
 
-                            <Route
-                                path="dados"
-                                element={
+                                <Route
+                                    index
+                                    element={
+                                        <Navigate
+                                            to="dados"
+                                            replace
+                                        />
+                                    }
+                                />
 
-                                    <AccountData
-                                        client={currentClient}
-                                        onSave={handleUpdateMyData}
-                                    />
+                                <Route
+                                    path="dados"
+                                    element={
 
-                                }
-                            />
+                                        <AccountData
+                                            client={currentClient}
+                                            onSave={handleUpdateMyData}
+                                        />
 
-                            <Route
-                                path="enderecos"
-                                element={
+                                    }
+                                />
 
-                                    <AccountAddresses
-                                        addresses={currentClient?.addresses || []}
-                                        onSearch={handleSearchAddresses}
-                                        onAdd={handleAddMyAddress}
-                                        onUpdate={handleUpdateMyAddress}
-                                        onDelete={handleDeleteMyAddress}
-                                    />
+                                <Route
+                                    path="enderecos"
+                                    element={
 
-                                }
-                            />
+                                        <AccountAddresses
+                                            addresses={currentClient?.addresses || []}
+                                            onSearch={handleSearchAddresses}
+                                            onAdd={handleAddMyAddress}
+                                            onUpdate={handleUpdateMyAddress}
+                                            onDelete={handleDeleteMyAddress}
+                                        />
 
-                            <Route
-                                path="pedidos"
-                                element={
+                                    }
+                                />
 
-                                    <AccountOrders
-                                        orders={orders}
-                                        loading={ordersLoading}
-                                        error={ordersError}
-                                    />
+                                <Route
+                                    path="pedidos"
+                                    element={
 
-                                }
-                            />
+                                        <AccountOrders
+                                            orders={orders}
+                                            loading={ordersLoading}
+                                            error={ordersError}
+                                        />
+
+                                    }
+                                />
+
+                            </Route>
 
                         </Route>
 
-                    </Route>
+                        <Route
+                            path="/checkout"
+                            element={
 
-                    <Route
-                        path="/checkout"
-                        element={
+                                <Checkout
+                                    onSearchAddress={handleSearchAddresses}
+                                    onAddAddress={handleAddMyAddress}
+                                    onQuoteDelivery={handleQuoteDelivery}
 
-                            <Checkout
-                                onSearchAddress={handleSearchAddresses}
-                                onAddAddress={handleAddMyAddress}
-                                onQuoteDelivery={handleQuoteDelivery}
+                                    enabledPaymentMethods={enabledPaymentMethods}
+                                    paymentMethodsLoading={paymentMethodsLoading}
+                                    paymentMethodsError={paymentMethodsError}
 
-                                enabledPaymentMethods={enabledPaymentMethods}
-                                paymentMethodsLoading={paymentMethodsLoading}
-                                paymentMethodsError={paymentMethodsError}
+                                    onCreatePixCheckout={handleCreatePixCheckout}
+                                    onGetPixCheckout={handleGetPixCheckout}
+                                    onRecoverPixCheckout={handleRecoverPixCheckout}
+                                    onRefreshPixCheckout={handleRefreshPixCheckout}
+                                    onCancelPixCheckout={handleCancelPixCheckout}
+                                />
 
-                                onCreatePixCheckout={handleCreatePixCheckout}
-                                onGetPixCheckout={handleGetPixCheckout}
-                                onRecoverPixCheckout={handleRecoverPixCheckout}
-                                onRefreshPixCheckout={handleRefreshPixCheckout}
-                                onCancelPixCheckout={handleCancelPixCheckout}
-                            />
+                            }
+                        />
 
-                        }
-                    />
-
-                </Routes>
+                    </Routes>
+                </Suspense>
 
                 <Footer />
 

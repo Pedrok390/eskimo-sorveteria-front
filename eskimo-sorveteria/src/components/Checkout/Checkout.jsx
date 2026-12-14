@@ -1,3 +1,5 @@
+import { createVisibleScheduler, getQuoteRetryDelay } from "../../utils/requestEfficiency.mjs"
+
 
 import {
     useContext,
@@ -7,14 +9,28 @@ import {
     useCallback
 } from "react"
 
-import { Link, Navigate } from "react-router-dom"
+import { Link, Navigate, useNavigate } from "react-router-dom"
 import { IoLocationOutline } from "react-icons/io5"
+
+import api from "../../utils/api"
+
+import { recoverLegacyPix } from "../../utils/legacyPixRecovery.mjs"
 
 import CurrentCartContext from "../../contexts/CurrentCartContext"
 import AccountAddressForm from "../Account/components/AccountAddressForm"
 import Popup from "../Catalog/components/Popup/Popup"
 import PaymentMethods from "./components/PaymentMethods"
 import PixPayment from "./components/PixPayment"
+
+import {
+
+    canRequestPixCancellation,
+
+    getPixExitDestination,
+
+    canReleasePixRequest
+
+} from "../../utils/pixCheckoutNavigation.mjs"
 
 import OnlineStoreStatus from
     "../OnlineStoreStatus/OnlineStoreStatus"
@@ -152,6 +168,8 @@ function CheckoutContent({
     // ENDEREÇOS
     // =====================================
 
+    const navigate = useNavigate()
+
     const [selectedAddressId, setSelectedAddressId] = useState("")
     const [showAddressForm, setShowAddressForm] = useState(false)
     const [savingAddress, setSavingAddress] = useState(false)
@@ -167,6 +185,8 @@ function CheckoutContent({
     const [deliveryQuote, setDeliveryQuote] = useState(null)
     const [deliveryLoading, setDeliveryLoading] = useState(false)
     const [deliveryError, setDeliveryError] = useState("")
+
+    const [manualQuoteRetry, setManualQuoteRetry] = useState(false)
     const [quoteRefreshKey, setQuoteRefreshKey] = useState(0)
 
     // =====================================
@@ -227,6 +247,20 @@ function CheckoutContent({
     const [pixRecoveryVersion, setPixRecoveryVersion] = useState(0)
     const [isPixPopupOpen, setIsPixPopupOpen] = useState(false)
 
+    const [
+
+        isCancelConfirmationOpen,
+
+        setIsCancelConfirmationOpen
+
+    ] = useState(false)
+
+    const showCancelConfirmation =
+
+        isCancelConfirmationOpen &&
+
+        canRequestPixCancellation(pixCheckout)
+
     const pixSubmittingRef = useRef(false)
     const pixRefreshingRef = useRef(false)
     const mountedRef = useRef(false)
@@ -283,6 +317,8 @@ function CheckoutContent({
         )
 
     const canGeneratePix = Boolean(
+
+        activeQuote?.previewOnly !== true &&
 
         storeAcceptingOrders &&
 
@@ -391,15 +427,34 @@ function CheckoutContent({
 
                 // Não ignorar pagamentos da versão antiga.
 
-                if (localStorage.getItem(legacyPixStorageKey)) {
+                const legacyIdentifier =
+                    localStorage.getItem(legacyPixStorageKey)
+
+                if (legacyIdentifier) {
 
                     setPixRecoveryBlocked(true)
 
                     setPixError(
-                        "Existe uma tentativa de pagamento da versão " +
-                        "anterior. Verifique sua situação antes de " +
-                        "iniciar uma nova compra."
+                        "Verificando pagamento anterior..."
                     )
+
+                    const result =
+                        await recoverLegacyPix({
+
+                            identifier: legacyIdentifier,
+
+                            token: localStorage.getItem("customerToken"),
+
+                            api
+
+                        })
+
+                    if (!active) return
+
+                    setPixError(result.message)
+
+                    // Nao criar pagamento ou apagar
+                    // o identificador da tentativa antiga.
 
                     return
                 }
@@ -509,8 +564,9 @@ function CheckoutContent({
         }
 
         let active = true
-        let requestTimer
-        let refreshTimer
+        const scheduler = createVisibleScheduler()
+
+        setManualQuoteRetry(false)
 
         setDeliveryQuote(null)
         setDeliveryLoading(true)
@@ -521,26 +577,23 @@ function CheckoutContent({
             if (!active) return
 
             const delay = Math.max(
-                5000,
-                Math.min(
-                    Number(seconds) * 1000 || 60000,
-                    300000
-                )
+
+                60000,
+
+                Number(seconds) * 1000 || 60000
             )
 
-            refreshTimer = setTimeout(() => {
+            scheduler.schedule(() => {
 
                 if (active) {
 
-                    setQuoteRefreshKey(
-                        current => current + 1
-                    )
+                    setQuoteRefreshKey(current => current + 1)
                 }
 
             }, delay)
         }
 
-        requestTimer = setTimeout(() => {
+        scheduler.schedule(() => {
 
             onQuoteDelivery(selectedAddressId)
                 .then(result => {
@@ -577,7 +630,7 @@ function CheckoutContent({
                     const refreshIn =
                         Math.max(5000, expiresIn - 15000)
 
-                    refreshTimer = setTimeout(() => {
+                    scheduler.schedule(() => {
 
                         if (active) {
 
@@ -599,9 +652,16 @@ function CheckoutContent({
                         "Não foi possível calcular o frete."
                     )
 
-                    scheduleRetry(
-                        error.retryAfterSeconds || 60
-                    )
+                    const retryDelay = getQuoteRetryDelay(error)
+
+                    if (retryDelay === null) {
+
+                        setManualQuoteRetry(true)
+
+                    } else {
+
+                        scheduleRetry(retryDelay / 1000)
+                    }
                 })
                 .finally(() => {
 
@@ -616,8 +676,7 @@ function CheckoutContent({
 
             active = false
 
-            clearTimeout(requestTimer)
-            clearTimeout(refreshTimer)
+            scheduler.dispose()
         }
 
     }, [
@@ -781,6 +840,17 @@ function CheckoutContent({
 
         try {
 
+            if (localStorage.getItem(legacyPixStorageKey)) {
+
+                setPixRecoveryBlocked(true)
+
+                setPixRecoveryVersion(
+                    current => current + 1
+                )
+
+                return
+            }
+
             let requestId =
                 localStorage.getItem(pixStorageKey)
 
@@ -910,7 +980,24 @@ function CheckoutContent({
 
     function handleClosePixPopup() {
 
-        // Fechar não cancela o pagamento.
+        if (getPixExitDestination(pixCheckout)) {
+
+            handleStartNewCheckout()
+
+            return
+        }
+
+        if (showCancelConfirmation) {
+
+            setIsCancelConfirmationOpen(false)
+
+            return
+        }
+
+        // Fechar uma compra pendente nao cancela
+        // nem remove a tentativa financeira.
+
+        setIsCancelConfirmationOpen(false)
 
         setIsPixPopupOpen(false)
     }
@@ -1041,6 +1128,24 @@ function CheckoutContent({
     // CANCELAR COMPRA
     // =====================================
 
+    function handleAskCancelPixCheckout() {
+
+        if (
+
+            pixSubmittingRef.current ||
+
+            pixRefreshingRef.current ||
+
+            !canRequestPixCancellation(pixCheckout)
+
+        ) {
+
+            return
+        }
+
+        setIsCancelConfirmationOpen(true)
+    }
+
     async function handleCancelPixCheckout() {
 
         if (
@@ -1056,15 +1161,12 @@ function CheckoutContent({
             return false
         }
 
-        const confirmed = window.confirm(
-            "Deseja cancelar esta compra? " +
-            "O sistema verificará a situação do pagamento."
-        )
-
-        if (!confirmed) {
+        if (!showCancelConfirmation) {
 
             return false
         }
+
+        setIsCancelConfirmationOpen(false)
 
         return handleUpdatePixCheckout("cancel")
     }
@@ -1145,81 +1247,62 @@ function CheckoutContent({
 
     function handleStartNewCheckout() {
 
-        if (
-            pixSubmittingRef.current ||
-            pixRefreshingRef.current ||
-            !pixCheckout ||
-            pixCheckout.needsReview
-        ) {
+        if (pixSubmittingRef.current) {
 
             return
         }
 
-        const completed =
+        const destination =
+            getPixExitDestination(pixCheckout)
 
-            pixCheckout.status === "completed" &&
-
-            pixCheckout.paymentStatus === "paid"
-
-        const cancelled =
-
-            pixCheckout.status === "cancelled" &&
-
-            pixCheckout.paymentStatus === "unpaid"
-
-        if (!completed && !cancelled) {
+        if (!destination) {
 
             return
         }
 
         try {
 
+            const storedRequestId =
+                localStorage.getItem(pixStorageKey)
+
+            // Remover somente a tentativa correspondente,
+            // quando definitivamente encerrada.
+
             if (
-                localStorage.getItem(pixStorageKey) !==
-                    pixCheckout.requestId
-            ) {
 
-                setPixRecoveryBlocked(true)
+                canReleasePixRequest(
 
-                setPixRecoveryVersion(
-                    current => current + 1
+                    pixCheckout,
+
+                    storedRequestId
                 )
 
-                return
+            ) {
+
+                localStorage.removeItem(
+                    pixStorageKey
+                )
             }
-
-            localStorage.removeItem(pixStorageKey)
-
-            setPixCheckout(null)
-            setPixRequestId("")
-            setPixError("")
-
-            setCpf("")
-            setCpfTouched(false)
-            setFiscalRecipientCpf("")
-            setFiscalRecipientTouched(false)
-            setUseDifferentFiscalCpf(false)
-
-            setIsPixPopupOpen(false)
-            setDeliveryQuote(null)
-
-            setQuoteRefreshKey(
-                current => current + 1
-            )
-
-            setPixReady(false)
-            setPixRecoveryBlocked(true)
-
-            setPixRecoveryVersion(
-                current => current + 1
-            )
 
         } catch {
 
-            setPixError(
-                "Não foi possível iniciar uma nova compra."
-            )
+            // Preservar a tentativa caso o armazenamento
+            // esteja indisponivel. Nao iniciar nova cobranca.
         }
+
+        setIsCancelConfirmationOpen(false)
+
+        setIsPixPopupOpen(false)
+
+        navigate(
+
+            destination,
+
+            {
+
+                replace: true
+            }
+        )
     }
 
     // =====================================
@@ -1524,9 +1607,85 @@ function CheckoutContent({
 
                                 )}
 
+                                {deliveryError &&
+
+                                    manualQuoteRetry &&
+
+                                    !deliveryLoading &&
+
+                                    !hasPixCheckout && (
+
+                                        <button
+
+                                            type="button"
+
+                                            className="checkout__button"
+
+                                            onClick={() => {
+
+                                                setManualQuoteRetry(false)
+
+                                                setQuoteRefreshKey(
+
+                                                    current => current + 1
+                                                )
+                                            }}
+
+                                        >
+
+                                            Tentar calcular frete novamente
+
+                                        </button>
+                                    )}
+
                                 {activeQuote && (
 
                                     <div className="checkout__delivery-result">
+
+                                        {activeQuote.provider === "lalamove" &&
+
+                                            activeQuote.previewOnly === false && (
+
+                                                <p role="status">
+
+                                                    <strong>
+
+                                                        Lalamove - ambiente de teste
+
+                                                    </strong>
+
+                                                    <br />
+
+                                                    Cotação de homologação.
+
+                                                    Pagamento exclusivamente de teste.
+
+                                                </p>
+                                            )}
+
+                                        {activeQuote.previewOnly === true && (
+
+                                            <p role="status">
+
+                                                <strong>
+                                                    {activeQuote.provider === "lalamove"
+                                                        ? "Lalamove - ambiente de teste"
+                                                        : activeQuote.provider === "ifood"
+                                                            ? "iFood - ambiente de teste"
+                                                            : "Entrega - ambiente de teste"}
+                                                </strong>
+
+                                                <br />
+
+                                                {activeQuote.provider === "lalamove"
+                                                    ? "Cotacao experimental para o endereco selecionado."
+                                                    : "Frete experimental para um endereco simulado."}
+                                                Nao representa o valor de entrega no seu
+                                                endereco. Pagamento desabilitado.
+
+                                            </p>
+
+                                        )}
 
                                         <p>
                                             <strong>Frete:</strong>
@@ -2101,10 +2260,29 @@ function CheckoutContent({
 
                             type="button"
 
-                            onClick={handleOpenPixPopup}
+                            onClick={
+
+                                pixCheckout?.paymentStatus === "paid" &&
+
+                                getPixExitDestination(pixCheckout)
+
+                                    ? handleStartNewCheckout
+
+                                    : handleOpenPixPopup
+                            }
 
                         >
-                            Visualizar pagamento Pix
+
+                            {
+
+                                pixCheckout?.paymentStatus === "paid" &&
+
+                                getPixExitDestination(pixCheckout)
+
+                                    ? "Ir para meus pedidos"
+
+                                    : "Visualizar pagamento Pix"
+                            }
                         </button>
 
                     ) : (
@@ -2121,7 +2299,9 @@ function CheckoutContent({
 
                         >
 
-                            {pixLoading
+                            {activeQuote?.previewOnly === true
+                                ? "Cotacao de teste - pagamento desabilitado"
+                                : pixLoading
                                 ? "Gerando pagamento..."
                                 : !pixTestEnabled
                                     ? "Pagamento em fase de testes"
@@ -2189,11 +2369,96 @@ function CheckoutContent({
 
                     onClose={handleClosePixPopup}
 
+                    containerClassName="pix-payment-popup"
+
                     popup={{
 
-                        title: "Pagamento via Pix",
+                        title:
 
-                        children: (
+                            showCancelConfirmation
+
+                                ? "Cancelar compra"
+
+                                : "Pagamento via Pix",
+
+                        children: showCancelConfirmation ? (
+
+                            <section className="pix-cancel-confirmation">
+
+                                <span
+
+                                    className="pix-cancel-confirmation__icon"
+
+                                    aria-hidden="true"
+
+                                >
+
+                                    !
+
+                                </span>
+
+                                <h3 className="pix-cancel-confirmation__title">
+
+                                    Deseja cancelar esta compra?
+
+                                </h3>
+
+                                <p className="pix-cancel-confirmation__description">
+
+                                    O sistema verificará a situação do pagamento
+
+                                    antes de cancelar seu pedido.
+
+                                </p>
+
+                                <p className="pix-cancel-confirmation__notice">
+
+                                    Se o pagamento já tiver sido confirmado,
+
+                                    a compra não será cancelada automaticamente.
+
+                                </p>
+
+                                <div className="pix-cancel-confirmation__actions">
+
+                                    <button
+
+                                        type="button"
+
+                                        className="pix-cancel-confirmation__back"
+
+                                        onClick={() =>
+
+                                            setIsCancelConfirmationOpen(false)
+                                        }
+
+                                    >
+
+                                        Continuar pagamento
+
+                                    </button>
+
+                                    <button
+
+                                        type="button"
+
+                                        className="pix-cancel-confirmation__confirm"
+
+                                        onClick={handleCancelPixCheckout}
+
+                                        disabled={pixRefreshing}
+
+                                    >
+
+                                        Confirmar cancelamento
+
+                                    </button>
+
+                                </div>
+
+                            </section>
+
+                        ) : (
 
                             <PixPayment
 
@@ -2205,7 +2470,7 @@ function CheckoutContent({
 
                                 onRefresh={handleRefreshPixCheckout}
 
-                                onCancel={handleCancelPixCheckout}
+                                onCancel={handleAskCancelPixCheckout}
 
                                 onStartNewCheckout={handleStartNewCheckout}
 

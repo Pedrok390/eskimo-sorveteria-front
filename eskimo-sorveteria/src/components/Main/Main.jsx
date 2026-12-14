@@ -1,12 +1,24 @@
-import Hero from './components/Hero/Hero.jsx'
+import Hero from "./components/Hero/Hero.jsx"
+import { FiGrid, FiShoppingBag, FiCreditCard } from "react-icons/fi"
+
+const steps = [
+    [FiGrid, "Escolha seus favoritos", "Explore sorvetes, picolés e sobremesas no catálogo."],
+    [FiShoppingBag, "Monte seu carrinho", "Confira os produtos e as quantidades do seu pedido."],
+    [FiCreditCard, "Finalize seu pedido", "Entre na sua conta e confira as opções disponíveis no checkout."]
+]
 
 export default function Main() {
     return (
-        <>
-            <main className="main">
-                <Hero />
-                {/* <iframe className='map' src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3675.5816104923265!2d-43.59095296436157!3d-22.89190903146985!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x9be36dbaedc453%3A0xd65a467db49541a7!2sEskim%C3%B3%20Sorveteria%20Estrada%20do%20Campinho!5e0!3m2!1spt-BR!2sbr!4v1787513530607!5m2!1spt-BR!2sbr" width="600" height="450" style={{border:0}} allowFullScreen="" loading="lazy" referrerPolicy="strict-origin-when-cross-origin"></iframe> */}
-            </main>
-        </>
+        <main className="main storefront-home">
+            <Hero />
+            <section className="storefront-home__guide" aria-labelledby="storefront-guide-title">
+                <div className="storefront-home__guide-heading"><span>SIMPLIFIQUE SEU PEDIDO</span><h2 id="storefront-guide-title">Seu momento Eskimó começa aqui.</h2></div>
+                <div className="storefront-home__steps">
+                    {steps.map(([Icon, title, description], index) => (
+                        <article className="storefront-home__step" key={title}><span className="storefront-home__step-icon"><Icon aria-hidden="true" /></span><div><small>0{index + 1}</small><h3>{title}</h3><p>{description}</p></div></article>
+                    ))}
+                </div>
+            </section>
+        </main>
     )
 }

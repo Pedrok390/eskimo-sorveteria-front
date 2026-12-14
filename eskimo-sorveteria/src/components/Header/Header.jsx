@@ -1,100 +1,50 @@
-import {NavLink} from 'react-router-dom'
-import { useEffect, useState, useRef, useContext } from 'react';
-
-import eskimoLogo from '../../images/eskimo-logo.png'
-import cartIcon from '../../images/cart-icon.png'
-
-import SideBar from './components/SideBar/SideBar';
-import Cart from './components/SideBar/components/Cart';
-import HeaderSide from './components/SideBar/components/HeaderSide';
+import { NavLink } from "react-router-dom"
+import { useContext, useState } from "react"
+import { FiMenu, FiShoppingBag, FiUser } from "react-icons/fi"
+import eskimoLogo from "../../images/eskimo-logo.png"
+import SideBar from "./components/SideBar/SideBar"
+import Cart from "./components/SideBar/components/Cart"
+import HeaderSide from "./components/SideBar/components/HeaderSide"
 import AccountMenu from "../Account/AccountMenu"
+import CurrentCartContext from "../../contexts/CurrentCartContext"
 
-import CurrentCartContext from '../../contexts/CurrentCartContext';
-
-export default function Header(props) {
-    const { isLoggedIn, isCheckingAuth, currentClient } = useContext(CurrentCartContext)
-    const { onOpenSideBar, onCloseSideBar, sideBar, onLogout } = props
-    const [isFixed, setIsFixed] = useState(false);
+export default function Header({ onOpenSideBar, onCloseSideBar, sideBar, onLogout }) {
+    const { isLoggedIn, isCheckingAuth, currentClient, cart } = useContext(CurrentCartContext)
     const [headerSide, setHeaderSide] = useState(false)
-    const headerRef = useRef(null);
-
-    useEffect(() => {
-        const handleScroll = () => {
-        const headerHeight = headerRef.current.offsetHeight;
-
-        setIsFixed(window.scrollY > headerHeight);
-        };
-
-        window.addEventListener("scroll", handleScroll);
-
-        return () => {
-        window.removeEventListener("scroll", handleScroll);
-        };
-    }, []);
-
-    const cartSideBar = {children: <Cart onCloseSideBar={onCloseSideBar}/>}
-
-    const accountSideBar = {
-        variant: "account",
-        children: (
-            <AccountMenu
-            currentClient={currentClient}
-            onCloseSideBar={onCloseSideBar}
-            onLogout={onLogout}
-            />
-        )
+    const count = Array.isArray(cart) ? cart.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) : 0
+    const linkClass = ({ isActive }) => "header__nav-link" + (isActive ? " header__nav-link--active" : "")
+    function openCart() {
+        setHeaderSide(false)
+        onOpenSideBar({ children: <Cart onCloseSideBar={onCloseSideBar} /> })
+    }
+    function openAccount() {
+        setHeaderSide(false)
+        onOpenSideBar({ variant: "account", children: <AccountMenu currentClient={currentClient} onCloseSideBar={onCloseSideBar} onLogout={onLogout} /> })
     }
     return (
         <>
-            {isFixed && <header className='header__placeholder'></header>}
-            <header ref={headerRef} className={`header header--mobile ${isFixed ? "header--fixed" : ""}`}>
-               <div className='header__title-container'>
-                    <img src={eskimoLogo} alt="Eskimo Sorveteria" className="header__logo" />
-                    <h1 className="header__title">Eskimó Estrada do Campinho</h1>
-                </div>
-                <button className='header__button-headerbar' onClick={() => {setHeaderSide(true)}}>=</button> 
-            </header>
-            <header ref={headerRef} className={`header header--desktop ${isFixed ? "header--fixed" : ""}`}>
-                <div className='header__title-container'>
-                    <img src={eskimoLogo} alt="Eskimo Sorveteria" className="header__logo" />
-                    <h1 className="header__title">Eskimó Estrada do Campinho</h1>
-                </div>
-                <div className='header__nav'>
-                    <NavLink to="/" className={({ isActive }) => isActive ? 'header__nav-link header__nav-link--active' : 'header__nav-link'}>
-                        Home
-                    </NavLink>
-                    <NavLink to="/catalog" className={({ isActive }) => isActive ? 'header__nav-link header__nav-link--active' : 'header__nav-link'}>
-                        Catálogo
-                    </NavLink>
-                    <NavLink to="/about" className={({ isActive }) => isActive ? 'header__nav-link header__nav-link--active' : 'header__nav-link'}>
-                        Sobre
-                    </NavLink>
-                    {isCheckingAuth ? (
-                        <span className="header__nav-link">
-                            Verificando...
-                        </span>
-                        ) : isLoggedIn ? (
-                        <button
-                            className="header__nav-link header__account-button"
-                            type="button"
-                            onClick={() => onOpenSideBar(accountSideBar)}
-                            aria-label="Abrir menu da minha conta"
-                        >
-                            {currentClient?.name?.split(" ")[0] || "Minha conta"}
-                        </button>
-                        ) : (
-                        <NavLink
-                            to="/sign"
-                            className="header__nav-link"
-                        >
-                            Entrar
-                        </NavLink>
+            <header className="header storefront-header">
+                <NavLink to="/" className="header__title-container storefront-brand" aria-label="Eskimó Campinho — início">
+                    <img src={eskimoLogo} alt="Eskimó Sorveteria" className="header__logo" />
+                    <span className="storefront-brand__text"><strong>Eskimó</strong><small>Estrada do Campinho</small></span>
+                </NavLink>
+                <nav className="header__nav storefront-nav" aria-label="Navegação principal">
+                    <NavLink to="/" end className={linkClass}>Início</NavLink>
+                    <NavLink to="/catalog" className={linkClass}>Catálogo</NavLink>
+                    <button type="button" className="header__nav-link storefront-about-disabled" disabled title="Temporariamente indisponível">Sobre</button>
+                </nav>
+                <div className="storefront-header__actions">
+                    {isCheckingAuth ? <span className="storefront-auth-loading">Aguarde...</span> : isLoggedIn ? (
+                        <button type="button" className="storefront-account" onClick={openAccount} aria-label="Abrir minha conta"><FiUser aria-hidden="true"/><span>{currentClient?.name?.split(" ")[0] || "Minha conta"}</span></button>
+                    ) : (
+                        <NavLink to="/sign" className="storefront-account" aria-label="Entrar na minha conta"><FiUser aria-hidden="true"/><span>Entrar</span></NavLink>
                     )}
-                    <button className='header__nav-cart' onClick={() => onOpenSideBar(cartSideBar)}><img src={cartIcon} className='header__nav-icon' alt='Icone de Carrinho' ></img></button>
+                    <button type="button" className="header__nav-cart storefront-cart" onClick={openCart} aria-label={"Carrinho: " + count + " itens"}><FiShoppingBag aria-hidden="true"/><span>Carrinho</span><b>{count}</b></button>
+                    <button type="button" className="storefront-mobile-menu" onClick={() => setHeaderSide(true)} aria-label="Abrir menu" aria-expanded={headerSide}><FiMenu aria-hidden="true"/></button>
                 </div>
             </header>
             {sideBar && <SideBar children={sideBar.children} onCloseSideBar={onCloseSideBar} variant={sideBar.variant} />}
-            {headerSide && <HeaderSide setHeaderSide={setHeaderSide} onOpenSideBar={() => onOpenSideBar(cartSideBar)} />}
+            {headerSide && !sideBar && <HeaderSide setHeaderSide={setHeaderSide} onOpenSideBar={openCart} onOpenAccount={openAccount} isLoggedIn={isLoggedIn} isCheckingAuth={isCheckingAuth} />}
         </>
     )
 }

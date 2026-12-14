@@ -14,121 +14,13 @@
 @import url(./blocks/account.css);
 @import url(./blocks/checkout.css);
 @import url(./blocks/pix-payment.css);
-
-/* =====================================
-   SITUACAO DA LOJA ONLINE
-   ===================================== */
-
-.online-store-status {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    min-height: 39px;
-    padding: 10px 24px;
-    border-bottom: 1px solid transparent;
-    background: #f0f1f3;
-    color: #626772;
-    font-size: 12px;
-    line-height: 1.5;
-}
-
-.online-store-status--open {
-    background: #edf8f1;
-    border-color: #d6edde;
-    color: #176b3c;
-}
-
-.online-store-status--closed {
-    background: #fff1f1;
-    border-color: #f4d7d9;
-    color: #ad262b;
-}
-
-.online-store-status--warning {
-    background: #fff7e5;
-    border-color: #f1e1b7;
-    color: #90600c;
-}
-
-.online-store-status__content {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    min-width: 0;
-}
-
-.online-store-status__dot {
-    flex: 0 0 8px;
-    height: 8px;
-    background: currentColor;
-    border-radius: 50%;
-}
-
-.online-store-status__text {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    column-gap: 12px;
-    row-gap: 3px;
-}
-
-.online-store-status__text strong {
-    font-size: 12px;
-    font-weight: 650;
-}
-
-.online-store-status__text > span {
-    font-size: 11px;
-    opacity: .9;
-}
-
-.online-store-status--compact {
-    justify-content: flex-start;
-    width: 100%;
-    padding: 12px;
-    margin-bottom: 12px;
-    border: 1px solid currentColor;
-    border-radius: 8px;
-}
-
-.online-store-status--compact
-.online-store-status__text {
-    flex-direction: column;
-    align-items: flex-start;
-}
-
-@media (max-width: 600px) {
-
-    .online-store-status {
-        padding: 9px 16px;
-    }
-
-    .online-store-status__text {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-
-    .online-store-status__content {
-        align-items: flex-start;
-    }
-
-    .online-store-status__dot {
-        margin-top: 5px;
-    }
-}
-
-
-/* =====================================
-   PROTECAO DO CHECKOUT ONLINE
-   ===================================== */
-
-.checkout__online-hours-notice {
-    margin: 0 0 16px;
-    padding: 12px 14px;
-    background: #f5f6f7;
-    border-radius: 8px;
-    color: #626772;
-    font-size: 12px;
-    line-height: 1.7;
-}
+@import url(./blocks/online-store-status.css);
+@import url(./blocks/storefront-theme.css);
+@import url(./blocks/storefront-header.css);
+@import url(./blocks/storefront-home.css);
+@import url(./blocks/storefront-catalog.css);
+@import url(./blocks/storefront-login.css);
+@import url(./blocks/storefront-responsive.css);
+@import url(./blocks/catalog-card-adjustments.css);
+@import url(./blocks/account-orders.css);
+@import url(./blocks/pix-payment-layout.css);

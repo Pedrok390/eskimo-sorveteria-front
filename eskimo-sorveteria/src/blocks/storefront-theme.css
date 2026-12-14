@@ -1,0 +1,24 @@
+/* =====================================
+   ESKIMO STOREFRONT REDESIGN V1
+   ===================================== */
+
+.page {
+    --sf-red: #ed3136;
+    --sf-red-dark: #be232b;
+    --sf-ink: #19152d;
+    --sf-muted: #686779;
+    --sf-line: #e8e5e7;
+    --sf-paper: #fff;
+    background: #fbfaf9;
+    color: var(--sf-ink);
+}
+
+.storefront-route-loading {
+    display: grid;
+    place-items: center;
+    min-height: 45vh;
+    padding: 32px 16px;
+    color: var(--sf-muted);
+    font-size: 16px;
+    text-align: center;
+}

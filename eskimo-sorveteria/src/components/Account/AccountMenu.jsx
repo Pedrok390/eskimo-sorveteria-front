@@ -1,3 +1,4 @@
+import { navigateFromOverlay, handleOverlayLink } from "../../utils/overlayNavigation"
 import { NavLink, useNavigate } from "react-router-dom"
 import { CiUser } from "react-icons/ci";
 import { IoLocationOutline } from "react-icons/io5";
@@ -13,9 +14,14 @@ export default function AccountMenu(props) {
   const navigate = useNavigate()
 
   function handleLogout() {
-    onCloseSideBar()
-    onLogout()
-    navigate("/")
+    navigateFromOverlay(
+      navigate,
+      "/",
+      () => {
+        onCloseSideBar()
+        onLogout()
+      }
+    )
   }
 
   const links = [
@@ -38,7 +44,7 @@ export default function AccountMenu(props) {
                     {currentClient?.name}
                 </p>
             </div>
-          
+
         </div>
 
         <button
@@ -61,7 +67,14 @@ export default function AccountMenu(props) {
                 isActive ? "account-menu__link--active" : ""
               }`
             }
-            onClick={onCloseSideBar}
+            onClick={event =>
+              handleOverlayLink(
+                event,
+                navigate,
+                link.path,
+                onCloseSideBar
+              )
+            }
           >
             {link.icon}
             {link.label}
